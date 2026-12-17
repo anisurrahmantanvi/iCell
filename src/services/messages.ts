@@ -8,6 +8,8 @@ import type { Person } from '@/services/contacts'
  * The database enforces which one is allowed; the app picks the right one so the person never has to.
  */
 export type Route = 'iconnecto' | 'icell'
+/** 'needs-link' = this person uses iConnecto but my account is not linked to iConnecto yet. */
+export type RouteChoice = Route | 'needs-link'
 
 export interface ChatMessage {
   id: string
@@ -93,10 +95,11 @@ export async function listConversations(myId: string): Promise<Conversation[]> {
 }
 
 /** Which kind of chat to use with this person. */
-export async function routeFor(otherId: string, meIcellOnly: boolean): Promise<Route> {
-  if (meIcellOnly) return 'icell'
+export async function routeFor(otherId: string, meIcellOnly: boolean): Promise<RouteChoice> {
   const { data } = await supabase.from('profiles').select('icell_only').eq('id', otherId).maybeSingle()
-  return (data as { icell_only?: boolean } | null)?.icell_only ? 'icell' : 'iconnecto'
+  const otherIcellOnly = (data as { icell_only?: boolean } | null)?.icell_only ?? false
+  if (otherIcellOnly) return 'icell'
+  return meIcellOnly ? 'needs-link' : 'iconnecto'
 }
 
 export interface Thread {
@@ -164,7 +167,7 @@ export function iconnectoThread(otherId: string): Thread {
     },
     async send(body) {
       const id = await chat()
-      const { data, error } = await supabase.from('messages').insert({ chat_id: id, content: body.trim() }).select('id, sender_id, content, created_at').single()
+      const { data, error } = await supabase.from('messages').insert({ chat_id: id, content: body.trim(), via: 'icell' }).select('id, sender_id, content, created_at').single()
       if (error) throw new Error(error.message)
       const r = data as { id: string; sender_id: string; content: string; created_at: string }
       return { id: r.id, sender_id: r.sender_id, body: r.content, created_at: r.created_at }

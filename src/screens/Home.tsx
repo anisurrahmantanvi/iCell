@@ -6,18 +6,19 @@ import { createCall, setCallStatus } from '@/services/calls'
 import type { Person } from '@/services/contacts'
 import { ActiveCall } from './ActiveCall'
 import { CallAlerts } from './CallAlerts'
-import { ComingSoon } from './ComingSoon'
+import { Calls } from './Calls'
 import { Chats } from './Chats'
 import { Contacts } from './Contacts'
+import { Icon } from '@/components/Icon'
+import { routeFor } from '@/services/messages'
 import { IncomingCall } from './IncomingCall'
 
-type Tab = 'calls' | 'chats' | 'contacts' | 'history' | 'settings'
+type Tab = 'chats' | 'iconnecto' | 'calls' | 'settings'
 
 const TABS: Array<{ id: Tab; label: string }> = [
-  { id: 'calls', label: 'Calls' },
   { id: 'chats', label: 'Chats' },
-  { id: 'contacts', label: 'Contacts' },
-  { id: 'history', label: 'History' },
+  { id: 'iconnecto', label: 'iConnecto' },
+  { id: 'calls', label: 'Calls' },
   { id: 'settings', label: 'Settings' },
 ]
 
@@ -28,7 +29,7 @@ interface Me {
 }
 
 export function Home({ session }: { session: Session }) {
-  const [tab, setTab] = useState<Tab>('calls')
+  const [tab, setTab] = useState<Tab>('chats')
   const [me, setMe] = useState<Me | null>(null)
   const [meError, setMeError] = useState(false)
   const [activeCall, setActiveCall] = useState<string | null>(null)
@@ -36,7 +37,10 @@ export function Home({ session }: { session: Session }) {
   const [pushedCallId, setPushedCallId] = useState<string | null>(null)
   const myId = session.user.id
   const [chatWith, setChatWith] = useState<Person | null>(null)
-  const [unread, setUnread] = useState(0)
+  const [unreadIcell, setUnreadIcell] = useState(0)
+  const [unreadIconnecto, setUnreadIconnecto] = useState(0)
+  const [picking, setPicking] = useState(false)
+  const [callsVersion, setCallsVersion] = useState(0)
   const [switching, setSwitching] = useState(false)
   const [switchMsg, setSwitchMsg] = useState<string | null>(null)
 
@@ -107,55 +111,80 @@ export function Home({ session }: { session: Session }) {
 
   const name = me?.display_name || me?.username || session.user.email || 'You'
 
+  async function openChatWith(p: Person) {
+    setNotice(null)
+    const r = await routeFor(p.id, me?.icell_only ?? false)
+    if (r === 'needs-link') {
+      setPicking(false)
+      setTab('iconnecto')
+      setNotice('This person uses iConnecto. Link iConnecto (below) to message them. You can still call them.')
+      return
+    }
+    setPicking(false)
+    setChatWith(p)
+    setTab(r === 'iconnecto' ? 'iconnecto' : 'chats')
+  }
+
+  const icellOnly = me?.icell_only ?? false
+  const showBar = chatWith === null && !picking && (tab === 'chats' || tab === 'iconnecto')
+
   return (
     <div className="shell">
-      <header className="top">
-        <strong>iCell</strong>
-        <span className="top__who" title={meError ? 'Profile could not be loaded' : undefined}>{name}</span>
-      </header>
+      {chatWith === null && !picking ? (
+        <header className="top">
+          <strong className="top__brand">iCell</strong>
+          <span className="top__who" title={meError ? 'Profile could not be loaded' : undefined}>{name}</span>
+        </header>
+      ) : null}
 
       <main className="body">
         {notice ? <p role="alert" className="notice">{notice}</p> : null}
-        {tab === 'calls' && (
-          <div className="settings">
-            <div className="card">
-              <p className="card__value">Voice calls</p>
-              <p className="card__small">Open Contacts and tap Call next to a person who also uses iCell. To ring when iCell is closed or the phone is locked, turn on call alerts below.</p>
+        {picking ? (
+          <div className="wa-pick">
+            <div className="wa-pick__top">
+              <button type="button" className="icon" aria-label="Back" onClick={() => setPicking(false)}>←</button>
+              <strong>New chat</strong>
             </div>
-            <CallAlerts />
-            <ComingSoon title="Calls to iConnecto users" note="Calling people who only use iConnecto." />
+            <Contacts onCall={(p) => void startCall(p)} onMessage={(p) => void openChatWith(p)} />
           </div>
-        )}
-        {tab === 'chats' && <Chats myId={myId} meIcellOnly={me?.icell_only ?? false} open={chatWith} onOpenChange={setChatWith} onCall={(p) => void startCall(p)} onUnread={setUnread} />}
-        {tab === 'contacts' && (
-          <Contacts
+        ) : null}
+        {!picking && (tab === 'chats' || tab === 'iconnecto') ? (
+          <Chats
+            key={tab}
+            myId={myId}
+            meIcellOnly={icellOnly}
+            kind={tab === 'iconnecto' ? 'iconnecto' : 'icell'}
+            open={chatWith}
+            onOpenChange={setChatWith}
             onCall={(p) => void startCall(p)}
-            onMessage={(p) => {
-              setChatWith(p)
-              setTab('chats')
-            }}
+            onUnread={tab === 'iconnecto' ? setUnreadIconnecto : setUnreadIcell}
+            onLink={() => void switchOnIconnecto()}
+            linking={switching}
           />
-        )}
-        {tab === 'history' && <ComingSoon title="Call history" note="Missed, received and dialled calls will be listed here." />}
-        {tab === 'settings' && (
+        ) : null}
+        {!picking && tab === 'calls' ? <Calls myId={myId} onCall={(p) => void startCall(p)} version={callsVersion} /> : null}
+        {!picking && tab === 'settings' && (
           <div className="settings">
             <div className="card">
               <p className="card__label">Signed in as</p>
               <p className="card__value">{name}</p>
               <p className="card__small">{session.user.email}</p>
             </div>
-            {me?.icell_only ? (
-              <div className="card">
-                <p className="card__value">iConnecto</p>
-                <p className="card__small">This is an iCell-only account, so you are hidden in iConnecto. Switch it on to use iConnecto messages, friends and posts with this same account.</p>
-                <button type="button" className="btn btn--primary btn--small" disabled={switching} onClick={() => void switchOnIconnecto()}>
-                  {switching ? 'Switching on…' : 'Switch on iConnecto'}
-                </button>
-              </div>
-            ) : null}
+            <div className="card">
+              <p className="card__value">iConnecto</p>
+              {icellOnly ? (
+                <>
+                  <p className="card__small">Not linked. This is an iCell-only account, so you are hidden in iConnecto and cannot send iConnecto messages. Link it to use iConnecto messages with this same account.</p>
+                  <button type="button" className="btn btn--primary btn--small" disabled={switching} onClick={() => void switchOnIconnecto()}>
+                    {switching ? 'Linking…' : 'Link iConnecto'}
+                  </button>
+                </>
+              ) : (
+                <p className="card__small">Linked. Messages you send here to people with iConnecto go to their iConnecto chat, marked with a small “ic”.</p>
+              )}
+            </div>
             {switchMsg ? <p role="status" className="notice">{switchMsg}</p> : null}
             <CallAlerts />
-            <ComingSoon title="Ringtone and call settings" note="Ringtone choice, Do not disturb and more." />
             <button
               type="button"
               className="btn"
@@ -169,17 +198,40 @@ export function Home({ session }: { session: Session }) {
         )}
       </main>
 
-      <nav className="tabs" aria-label="Main">
-        {TABS.map((t) => (
-          <button key={t.id} type="button" className="tabs__btn" aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
-            {t.label}
-            {t.id === 'chats' && unread > 0 ? <span className="badge badge--tab">{unread}</span> : null}
-          </button>
-        ))}
-      </nav>
+      {showBar ? (
+        <button type="button" className="fab" aria-label="New chat" onClick={() => setPicking(true)}>
+          <Icon name="plus" />
+        </button>
+      ) : null}
+
+      {chatWith === null && !picking ? (
+        <nav className="tabs" aria-label="Main">
+          {TABS.map((t) => {
+            const n = t.id === 'chats' ? unreadIcell : t.id === 'iconnecto' ? unreadIconnecto : 0
+            return (
+              <button
+                key={t.id}
+                type="button"
+                className="tabs__btn"
+                aria-current={tab === t.id ? 'page' : undefined}
+                onClick={() => {
+                  setTab(t.id)
+                  if (t.id === 'calls') setCallsVersion((v) => v + 1)
+                }}
+              >
+                <span className="tabs__pill">
+                  <Icon name={t.id === 'chats' ? 'chat' : t.id === 'iconnecto' ? 'ic' : t.id === 'calls' ? 'phone' : 'gear'} />
+                  {n > 0 ? <span className="badge badge--tab">{n}</span> : null}
+                </span>
+                <span className="tabs__label">{t.label}</span>
+              </button>
+            )
+          })}
+        </nav>
+      ) : null}
 
       <IncomingCall myId={myId} busy={activeCall !== null} pushedCallId={pushedCallId} onAnswer={setActiveCall} />
-      {activeCall ? <ActiveCall callId={activeCall} myId={myId} onClose={() => setActiveCall(null)} /> : null}
+      {activeCall ? <ActiveCall callId={activeCall} myId={myId} onClose={() => { setActiveCall(null); setCallsVersion((v) => v + 1) }} /> : null}
     </div>
   )
 }

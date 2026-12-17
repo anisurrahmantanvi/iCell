@@ -79,3 +79,28 @@ export function subscribeIncomingCalls(userId: string, onIncoming: (c: CallSessi
     void supabase.removeChannel(channel)
   }
 }
+
+export interface CallLogEntry {
+  id: string
+  otherId: string
+  outgoing: boolean
+  status: CallStatus
+  created_at: string
+  started_at: string | null
+  ended_at: string | null
+}
+
+/** My latest 60 calls, newest first (both directions). */
+export async function listCallLog(myId: string): Promise<CallLogEntry[]> {
+  const { data, error } = await supabase.from('icell_calls').select(CALL_COLS).order('created_at', { ascending: false }).limit(60)
+  if (error) throw new Error(error.message)
+  return ((data ?? []) as CallSession[]).map((c) => ({
+    id: c.id,
+    otherId: c.caller_id === myId ? c.callee_id : c.caller_id,
+    outgoing: c.caller_id === myId,
+    status: c.status,
+    created_at: c.created_at,
+    started_at: c.started_at,
+    ended_at: c.ended_at,
+  }))
+}

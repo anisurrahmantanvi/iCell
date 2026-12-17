@@ -11,33 +11,58 @@ import {
   type ChatMessage,
   type Conversation,
   type Route,
+  type RouteChoice,
   type Thread as ThreadApi,
 } from '@/services/messages'
 
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+function dayOrTime(iso: string): string {
+  const d = new Date(iso)
+  const now = new Date()
+  if (d.toDateString() === now.toDateString()) return timeOf(iso)
+  const y = new Date(now)
+  y.setDate(now.getDate() - 1)
+  if (d.toDateString() === y.toDateString()) return 'Yesterday'
+  return d.toLocaleDateString([], { day: '2-digit', month: '2-digit', year: '2-digit' })
+}
 
 /** The chat list. When `open` is set (from Contacts) that person's chat is shown at once. */
 export function Chats({
   myId,
   meIcellOnly,
+  kind,
   open,
   onOpenChange,
   onCall,
   onUnread,
+  onLink,
+  linking,
 }: {
   myId: string
   meIcellOnly: boolean
+  /** 'icell' = chats with iCell people. 'iconnecto' = the iConnecto chats (needs the account linked). */
+  kind: Route
   open: Person | null
   onOpenChange: (p: Person | null) => void
   onCall: (p: Person) => void
+  /** Reports the unread total for this tab. */
   onUnread: (n: number) => void
+  onLink: () => void
+  linking: boolean
 }) {
   const [convos, setConvos] = useState<Conversation[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [q, setQ] = useState('')
+  const locked = kind === 'iconnecto' && meIcellOnly
 
   const reload = useCallback(async () => {
+    if (locked) {
+      setConvos([])
+      onUnread(0)
+      return
+    }
     try {
-      const list = await listConversations(myId)
+      const list = (await listConversations(myId)).filter((c) => c.route === kind)
       setConvos(list)
       setError(null)
       onUnread(list.reduce((n, c) => n + c.unread, 0))
@@ -45,7 +70,7 @@ export function Chats({
       setError(errorMessage(e))
       setConvos([])
     }
-  }, [myId, onUnread])
+  }, [myId, kind, locked, onUnread])
 
   useEffect(() => {
     void reload()
@@ -55,21 +80,48 @@ export function Chats({
 
   if (open) return <ThreadView myId={myId} meIcellOnly={meIcellOnly} person={open} onBack={() => onOpenChange(null)} onCall={onCall} />
 
+  if (locked) {
+    return (
+      <div className="wa-empty">
+        <div className="wa-empty__mark" aria-hidden>ic</div>
+        <h2>Link iConnecto</h2>
+        <p className="muted">Link your iConnecto account to read and send iConnecto messages here. Without the link, iConnecto messages are not possible. Same account, same username.</p>
+        <button type="button" className="btn btn--primary" disabled={linking} onClick={onLink}>{linking ? 'Linking…' : 'Link iConnecto'}</button>
+      </div>
+    )
+  }
+
+  const shown = (convos ?? []).filter((c) => {
+    const t = q.trim().toLowerCase()
+    return !t || personName(c.person).toLowerCase().includes(t) || (c.person?.username ?? '').toLowerCase().includes(t)
+  })
+
   return (
-    <div className="contacts">
+    <div className="wa-list">
+      <label className="wa-search">
+        <span className="sr">Search chats</span>
+        <input type="search" placeholder={kind === 'iconnecto' ? 'Search iConnecto chats' : 'Search chats'} value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" />
+      </label>
       {error ? <p role="alert" className="notice">{error}</p> : null}
-      {convos === null ? <p className="muted">Loading…</p> : null}
-      {convos !== null && convos.length === 0 && !error ? <p className="muted">No chats yet. Open Contacts and tap Message next to a person.</p> : null}
-      <ul className="list">
-        {(convos ?? []).map((c) => (
+      {convos === null ? <p className="muted wa-pad">Loading…</p> : null}
+      {convos !== null && convos.length === 0 && !error ? (
+        <p className="muted wa-pad">{kind === 'iconnecto' ? 'No iConnecto chats yet. Tap + and choose a person who has iConnecto linked.' : 'No chats yet. Tap + to start one.'}</p>
+      ) : null}
+      <ul className="wa-rows">
+        {shown.map((c) => (
           <li key={c.key}>
-            <button type="button" className="row row--btn" onClick={() => c.person && onOpenChange(c.person)} disabled={!c.person}>
-              <Face person={c.person} />
-              <span className="row__text">
-                <strong>{personName(c.person)}</strong>
-                <span className="muted">{c.lastFromMe ? 'You: ' : ''}{c.lastBody}</span>
+            <button type="button" className="wa-row" onClick={() => c.person && onOpenChange(c.person)} disabled={!c.person}>
+              <Face person={c.person} size="large" />
+              <span className="wa-row__text">
+                <span className="wa-row__top">
+                  <strong>{personName(c.person)}</strong>
+                  <span className={c.unread > 0 ? 'wa-row__time wa-row__time--new' : 'wa-row__time'}>{dayOrTime(c.lastAt)}</span>
+                </span>
+                <span className="wa-row__bottom">
+                  <span className="muted wa-row__preview">{c.lastFromMe ? 'You: ' : ''}{c.lastBody}</span>
+                  {c.unread > 0 ? <span className="badge">{c.unread}</span> : null}
+                </span>
               </span>
-              {c.unread > 0 ? <span className="badge">{c.unread}</span> : null}
             </button>
           </li>
         ))}
@@ -79,7 +131,7 @@ export function Chats({
 }
 
 function ThreadView({ myId, meIcellOnly, person, onBack, onCall }: { myId: string; meIcellOnly: boolean; person: Person; onBack: () => void; onCall: (p: Person) => void }) {
-  const [route, setRoute] = useState<Route | null>(null)
+  const [route, setRoute] = useState<RouteChoice | null>(null)
   const [msgs, setMsgs] = useState<ChatMessage[] | null>(null)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
@@ -130,6 +182,10 @@ function ThreadView({ myId, meIcellOnly, person, onBack, onCall }: { myId: strin
   }, [api])
 
   useEffect(() => {
+    if (route === 'needs-link') setMsgs([])
+  }, [route])
+
+  useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' })
   }, [msgs])
 
@@ -173,6 +229,7 @@ function ThreadView({ myId, meIcellOnly, person, onBack, onCall }: { myId: strin
         {msgs === null ? <p className="muted">Loading…</p> : null}
         {msgs !== null && msgs.length === 0 && !blocked ? <p className="muted">Say hello.</p> : null}
         {blocked ? <p role="alert" className="notice">Messaging this person is not available.</p> : null}
+        {route === 'needs-link' ? <p role="alert" className="notice">This person uses iConnecto. Link iConnecto in Settings to message them. You can still call.</p> : null}
         {(msgs ?? []).map((m) => (
           <div key={m.id} className={m.sender_id === myId ? 'bubble bubble--me' : 'bubble'}>
             <span>{m.body}</span>
@@ -184,7 +241,7 @@ function ThreadView({ myId, meIcellOnly, person, onBack, onCall }: { myId: strin
       {error ? <p role="alert" className="notice">{error}</p> : null}
       <form className="thread__form" onSubmit={(e) => void send(e)}>
         <input type="text" placeholder="Message" maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" />
-        <button type="submit" className="btn btn--primary" disabled={sending || !text.trim() || !api || blocked}>Send</button>
+        <button type="submit" className="btn btn--primary" disabled={sending || !text.trim() || !api || blocked || route === 'needs-link'}>Send</button>
       </form>
     </div>
   )
