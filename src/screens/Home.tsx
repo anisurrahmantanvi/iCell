@@ -126,7 +126,7 @@ export function Home({ session }: { session: Session }) {
             <ComingSoon title="Calls to iConnecto users" note="Calling people who only use iConnecto." />
           </div>
         )}
-        {tab === 'chats' && <Chats myId={myId} open={chatWith} onOpenChange={setChatWith} onCall={(p) => void startCall(p)} onUnread={setUnread} />}
+        {tab === 'chats' && <Chats myId={myId} meIcellOnly={me?.icell_only ?? false} open={chatWith} onOpenChange={setChatWith} onCall={(p) => void startCall(p)} onUnread={setUnread} />}
         {tab === 'contacts' && (
           <Contacts
             onCall={(p) => void startCall(p)}

@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Face } from '@/components/Face'
 import { errorMessage } from '@/lib/supabase'
 import { personName, type Person } from '@/services/contacts'
 import {
+  iconnectoThread,
+  icellThread,
   listConversations,
-  listThread,
-  markThreadRead,
-  sendMessage,
-  subscribeIncomingMessages,
+  routeFor,
+  subscribeAnyMessage,
+  type ChatMessage,
   type Conversation,
-  type Message,
+  type Route,
+  type Thread as ThreadApi,
 } from '@/services/messages'
 
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -17,12 +19,14 @@ const timeOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-
 /** The chat list. When `open` is set (from Contacts) that person's chat is shown at once. */
 export function Chats({
   myId,
+  meIcellOnly,
   open,
   onOpenChange,
   onCall,
   onUnread,
 }: {
   myId: string
+  meIcellOnly: boolean
   open: Person | null
   onOpenChange: (p: Person | null) => void
   onCall: (p: Person) => void
@@ -47,9 +51,9 @@ export function Chats({
     void reload()
   }, [reload, open])
 
-  useEffect(() => subscribeIncomingMessages(myId, () => void reload()), [myId, reload])
+  useEffect(() => subscribeAnyMessage(myId, () => void reload()), [myId, reload])
 
-  if (open) return <Thread myId={myId} person={open} onBack={() => onOpenChange(null)} onCall={onCall} />
+  if (open) return <ThreadView myId={myId} meIcellOnly={meIcellOnly} person={open} onBack={() => onOpenChange(null)} onCall={onCall} />
 
   return (
     <div className="contacts">
@@ -58,12 +62,12 @@ export function Chats({
       {convos !== null && convos.length === 0 && !error ? <p className="muted">No chats yet. Open Contacts and tap Message next to a person.</p> : null}
       <ul className="list">
         {(convos ?? []).map((c) => (
-          <li key={c.otherId}>
+          <li key={c.key}>
             <button type="button" className="row row--btn" onClick={() => c.person && onOpenChange(c.person)} disabled={!c.person}>
               <Face person={c.person} />
               <span className="row__text">
                 <strong>{personName(c.person)}</strong>
-                <span className="muted">{c.last.sender_id === myId ? 'You: ' : ''}{c.last.body}</span>
+                <span className="muted">{c.lastFromMe ? 'You: ' : ''}{c.lastBody}</span>
               </span>
               {c.unread > 0 ? <span className="badge">{c.unread}</span> : null}
             </button>
@@ -74,38 +78,56 @@ export function Chats({
   )
 }
 
-function Thread({ myId, person, onBack, onCall }: { myId: string; person: Person; onBack: () => void; onCall: (p: Person) => void }) {
-  const [msgs, setMsgs] = useState<Message[] | null>(null)
+function ThreadView({ myId, meIcellOnly, person, onBack, onCall }: { myId: string; meIcellOnly: boolean; person: Person; onBack: () => void; onCall: (p: Person) => void }) {
+  const [route, setRoute] = useState<Route | null>(null)
+  const [msgs, setMsgs] = useState<ChatMessage[] | null>(null)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [blocked, setBlocked] = useState(false)
   const endRef = useRef<HTMLDivElement | null>(null)
 
-  const load = useCallback(async () => {
-    try {
-      setMsgs(await listThread(myId, person.id))
-      await markThreadRead(myId, person.id)
-      setError(null)
-    } catch (e) {
-      setError(errorMessage(e))
-      setMsgs((m) => m ?? [])
+  useEffect(() => {
+    let off = false
+    void routeFor(myId, person.id, meIcellOnly).then((r) => !off && setRoute(r))
+    return () => {
+      off = true
     }
-  }, [myId, person.id])
+  }, [myId, person.id, meIcellOnly])
+
+  const api = useMemo<ThreadApi | null>(
+    () => (route === 'iconnecto' ? iconnectoThread(myId, person.id) : route === 'icell' ? icellThread(myId, person.id) : null),
+    [route, myId, person.id],
+  )
 
   useEffect(() => {
-    void load()
-  }, [load])
-
-  // A new message from this person: show it and mark it read.
-  useEffect(
-    () =>
-      subscribeIncomingMessages(myId, (m) => {
-        if (m.sender_id !== person.id) return
-        setMsgs((cur) => (cur && !cur.some((x) => x.id === m.id) ? [...cur, m] : cur))
-        void markThreadRead(myId, person.id).catch(() => undefined)
-      }),
-    [myId, person.id],
-  )
+    if (!api) return
+    let off = false
+    let unsub: (() => void) | null = null
+    void (async () => {
+      try {
+        const list = await api.load()
+        if (off) return
+        setMsgs(list)
+        await api.markRead().catch(() => undefined)
+        unsub = await api.subscribe((m) => {
+          setMsgs((cur) => (cur && !cur.some((x) => x.id === m.id) ? [...cur, m] : cur))
+          void api.markRead().catch(() => undefined)
+        })
+        if (off) unsub()
+      } catch (e) {
+        if (off) return
+        const msg = errorMessage(e)
+        setMsgs((m) => m ?? [])
+        if (msg.includes('messaging is not available')) setBlocked(true)
+        else setError(msg)
+      }
+    })()
+    return () => {
+      off = true
+      unsub?.()
+    }
+  }, [api])
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' })
@@ -114,16 +136,23 @@ function Thread({ myId, person, onBack, onCall }: { myId: string; person: Person
   async function send(e: FormEvent) {
     e.preventDefault()
     const body = text.trim()
-    if (!body || sending) return
+    if (!body || sending || !api) return
     setSending(true)
     setError(null)
     try {
-      const m = await sendMessage(person.id, body)
+      const m = await api.send(body)
       setMsgs((cur) => (cur ? [...cur, m] : [m]))
       setText('')
     } catch (err) {
       const msg = errorMessage(err)
-      setError(msg.includes('rate_limited') ? 'You are sending too fast. Wait a moment.' : msg.includes('row-level security') || msg.includes('permission') ? 'You can message only people in your contacts (or people who messaged you), and not if one of you blocked the other.' : msg)
+      if (msg.includes('rate_limited')) setError('You are sending too fast. Wait a moment.')
+      else if (msg.includes('row-level security') || msg.includes('permission') || msg.includes('messaging is not available')) {
+        setError(
+          meIcellOnly && route === 'icell'
+            ? 'This person may use iConnecto. Switch on iConnecto in Settings to message people there. You can still call them.'
+            : 'This message was not allowed. You can message people in your contacts, and not if one of you blocked the other. For iConnecto people their message settings also apply.',
+        )
+      } else setError(msg)
     } finally {
       setSending(false)
     }
@@ -136,13 +165,14 @@ function Thread({ myId, person, onBack, onCall }: { myId: string; person: Person
         <Face person={person} />
         <span className="row__text">
           <strong>{personName(person)}</strong>
-          <span className="muted">@{person.username}</span>
+          <span className="muted">@{person.username}{route === 'iconnecto' ? ' · iConnecto chat' : ''}</span>
         </span>
         <button type="button" className="btn btn--small btn--primary" onClick={() => onCall(person)}>Call</button>
       </div>
       <div className="thread__msgs">
         {msgs === null ? <p className="muted">Loading…</p> : null}
-        {msgs !== null && msgs.length === 0 ? <p className="muted">Say hello.</p> : null}
+        {msgs !== null && msgs.length === 0 && !blocked ? <p className="muted">Say hello.</p> : null}
+        {blocked ? <p role="alert" className="notice">Messaging this person is not available.</p> : null}
         {(msgs ?? []).map((m) => (
           <div key={m.id} className={m.sender_id === myId ? 'bubble bubble--me' : 'bubble'}>
             <span>{m.body}</span>
@@ -154,7 +184,7 @@ function Thread({ myId, person, onBack, onCall }: { myId: string; person: Person
       {error ? <p role="alert" className="notice">{error}</p> : null}
       <form className="thread__form" onSubmit={(e) => void send(e)}>
         <input type="text" placeholder="Message" maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" />
-        <button type="submit" className="btn btn--primary" disabled={sending || !text.trim()}>Send</button>
+        <button type="submit" className="btn btn--primary" disabled={sending || !text.trim() || !api || blocked}>Send</button>
       </form>
     </div>
   )
