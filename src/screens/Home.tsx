@@ -7,13 +7,15 @@ import type { Person } from '@/services/contacts'
 import { ActiveCall } from './ActiveCall'
 import { CallAlerts } from './CallAlerts'
 import { ComingSoon } from './ComingSoon'
+import { Chats } from './Chats'
 import { Contacts } from './Contacts'
 import { IncomingCall } from './IncomingCall'
 
-type Tab = 'calls' | 'contacts' | 'history' | 'settings'
+type Tab = 'calls' | 'chats' | 'contacts' | 'history' | 'settings'
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'calls', label: 'Calls' },
+  { id: 'chats', label: 'Chats' },
   { id: 'contacts', label: 'Contacts' },
   { id: 'history', label: 'History' },
   { id: 'settings', label: 'Settings' },
@@ -33,6 +35,8 @@ export function Home({ session }: { session: Session }) {
   const [notice, setNotice] = useState<string | null>(null)
   const [pushedCallId, setPushedCallId] = useState<string | null>(null)
   const myId = session.user.id
+  const [chatWith, setChatWith] = useState<Person | null>(null)
+  const [unread, setUnread] = useState(0)
   const [switching, setSwitching] = useState(false)
   const [switchMsg, setSwitchMsg] = useState<string | null>(null)
 
@@ -122,7 +126,16 @@ export function Home({ session }: { session: Session }) {
             <ComingSoon title="Calls to iConnecto users" note="Calling people who only use iConnecto." />
           </div>
         )}
-        {tab === 'contacts' && <Contacts onCall={(p) => void startCall(p)} />}
+        {tab === 'chats' && <Chats myId={myId} open={chatWith} onOpenChange={setChatWith} onCall={(p) => void startCall(p)} onUnread={setUnread} />}
+        {tab === 'contacts' && (
+          <Contacts
+            onCall={(p) => void startCall(p)}
+            onMessage={(p) => {
+              setChatWith(p)
+              setTab('chats')
+            }}
+          />
+        )}
         {tab === 'history' && <ComingSoon title="Call history" note="Missed, received and dialled calls will be listed here." />}
         {tab === 'settings' && (
           <div className="settings">
@@ -160,6 +173,7 @@ export function Home({ session }: { session: Session }) {
         {TABS.map((t) => (
           <button key={t.id} type="button" className="tabs__btn" aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
             {t.label}
+            {t.id === 'chats' && unread > 0 ? <span className="badge badge--tab">{unread}</span> : null}
           </button>
         ))}
       </nav>
