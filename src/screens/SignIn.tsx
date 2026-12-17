@@ -58,7 +58,10 @@ export function SignIn() {
           },
         })
         if (err) setError(errorMessage(err))
-        else if (!data.session) setNotice('Account created. Open the confirmation email we sent you, then come back and sign in.')
+        // Supabase hides whether an email is taken: it answers "ok" with a user that has no identities and sends no email.
+        else if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          setError('This email already has an account (iCell or iConnecto). No new account was made. Tap Sign in below and use the same password.')
+        } else if (!data.session) setNotice('Account created. Open the confirmation email we sent you, then come back and sign in.')
       }
     } catch (e2) {
       setError(errorMessage(e2))
