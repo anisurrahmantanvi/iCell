@@ -22,6 +22,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
 interface Me {
   username: string
   display_name: string | null
+  icell_only: boolean
 }
 
 export function Home({ session }: { session: Session }) {
@@ -32,13 +33,15 @@ export function Home({ session }: { session: Session }) {
   const [notice, setNotice] = useState<string | null>(null)
   const [pushedCallId, setPushedCallId] = useState<string | null>(null)
   const myId = session.user.id
+  const [switching, setSwitching] = useState(false)
+  const [switchMsg, setSwitchMsg] = useState<string | null>(null)
 
   // Read-only: shows who is signed in, from the shared iConnecto profile.
   useEffect(() => {
     let off = false
     void supabase
       .from('profiles')
-      .select('username, display_name')
+      .select('username, display_name, icell_only')
       .eq('id', myId)
       .maybeSingle()
       .then(({ data, error }) => {
@@ -84,6 +87,20 @@ export function Home({ session }: { session: Session }) {
     }
   }, [])
 
+  async function switchOnIconnecto() {
+    if (switching) return
+    setSwitching(true)
+    setSwitchMsg(null)
+    const { error } = await supabase.rpc('activate_iconnecto')
+    setSwitching(false)
+    if (error) {
+      setSwitchMsg(errorMessage(error))
+      return
+    }
+    setMe((m) => (m ? { ...m, icell_only: false } : m))
+    setSwitchMsg('iConnecto is on for this account. Open iConnecto and sign in with the same email and password.')
+  }
+
   const name = me?.display_name || me?.username || session.user.email || 'You'
 
   return (
@@ -114,6 +131,16 @@ export function Home({ session }: { session: Session }) {
               <p className="card__value">{name}</p>
               <p className="card__small">{session.user.email}</p>
             </div>
+            {me?.icell_only ? (
+              <div className="card">
+                <p className="card__value">iConnecto</p>
+                <p className="card__small">This is an iCell-only account, so you are hidden in iConnecto. Switch it on to use iConnecto messages, friends and posts with this same account.</p>
+                <button type="button" className="btn btn--primary btn--small" disabled={switching} onClick={() => void switchOnIconnecto()}>
+                  {switching ? 'Switching on…' : 'Switch on iConnecto'}
+                </button>
+              </div>
+            ) : null}
+            {switchMsg ? <p role="status" className="notice">{switchMsg}</p> : null}
             <CallAlerts />
             <ComingSoon title="Ringtone and call settings" note="Ringtone choice, Do not disturb and more." />
             <button
