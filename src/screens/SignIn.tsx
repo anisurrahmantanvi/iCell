@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { errorMessage, supabase } from '@/lib/supabase'
 
-type Mode = 'signin' | 'signup'
+type Mode = 'signin' | 'signup' | 'verify'
 
 const USERNAME_RE = /^[a-z0-9_]{3,20}$/
 
@@ -14,6 +14,7 @@ export function SignIn() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [code, setCode] = useState('')
 
   function switchMode(next: Mode) {
     setMode(next)
@@ -21,11 +22,46 @@ export function SignIn() {
     setNotice(null)
   }
 
+  async function resendCode() {
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const { error: err } = await supabase.auth.resend({ type: 'signup', email: email.trim() })
+      if (err) setError(errorMessage(err))
+      else setNotice('A new code was sent. Check your inbox and spam folder.')
+    } catch (e2) {
+      setError(errorMessage(e2))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (busy) return
     setError(null)
     setNotice(null)
+
+    if (mode === 'verify') {
+      const token = code.replace(/\s+/g, '')
+      if (token.length < 6) {
+        setError('Enter the code from the email.')
+        return
+      }
+      setBusy(true)
+      try {
+        // On success the person is signed in and the app moves on by itself.
+        const { error: err } = await supabase.auth.verifyOtp({ email: email.trim(), token, type: 'signup' })
+        if (err) setError(/expired|invalid/i.test(err.message) ? 'That code is wrong or has expired. Check it or tap Send a new code.' : errorMessage(err))
+      } catch (e2) {
+        setError(errorMessage(e2))
+      } finally {
+        setBusy(false)
+      }
+      return
+    }
 
     if (mode === 'signup') {
       const uname = username.trim().toLowerCase()
@@ -43,7 +79,15 @@ export function SignIn() {
     try {
       if (mode === 'signin') {
         const { error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
-        if (err) setError(errorMessage(err))
+        if (err) {
+          if (/not confirmed/i.test(err.message) && email.trim()) {
+            // Signed up earlier but never typed the code: send a fresh one and ask for it.
+            await supabase.auth.resend({ type: 'signup', email: email.trim() }).catch(() => undefined)
+            setCode('')
+            setMode('verify')
+            setNotice('This email is not confirmed yet. We sent a new code. Type it below.')
+          } else setError(errorMessage(err))
+        }
       } else {
         // signup_app = 'icell' marks this as an iCell-only account: it stays hidden inside iConnecto until the person activates iConnecto.
         const { data, error: err } = await supabase.auth.signUp({
@@ -61,7 +105,11 @@ export function SignIn() {
         // Supabase hides whether an email is taken: it answers "ok" with a user that has no identities and sends no email.
         else if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
           setError('This email already has an account (iCell or iConnecto). No new account was made. Tap Sign in below and use the same password.')
-        } else if (!data.session) setNotice('Account created. Open the confirmation email we sent you, then come back and sign in.')
+        } else if (!data.session) {
+          setCode('')
+          setMode('verify')
+          setNotice('We emailed you a code. Type it below to finish. Check spam if you do not see it.')
+        }
       }
     } catch (e2) {
       setError(errorMessage(e2))
@@ -71,6 +119,35 @@ export function SignIn() {
   }
 
   const signup = mode === 'signup'
+
+  if (mode === 'verify') {
+    return (
+      <main className="auth">
+        <div className="auth__mark" aria-hidden>iC</div>
+        <h1>Enter the code</h1>
+        <p className="auth__sub">We sent a code to {email.trim()}.</p>
+        <form onSubmit={submit} className="auth__form">
+          <label>
+            Code from the email
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              required
+              maxLength={12}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+          </label>
+          {error ? <p role="alert" className="auth__error">{error}</p> : null}
+          {notice ? <p role="status" className="auth__hint">{notice}</p> : null}
+          <button type="submit" className="btn btn--primary" disabled={busy}>{busy ? 'Checking…' : 'Confirm'}</button>
+          <button type="button" className="btn" disabled={busy} onClick={() => void resendCode()}>Send a new code</button>
+          <button type="button" className="btn" onClick={() => switchMode('signin')}>Back</button>
+        </form>
+      </main>
+    )
+  }
 
   return (
     <main className="auth">
