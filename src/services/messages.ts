@@ -93,7 +93,7 @@ export async function listConversations(myId: string): Promise<Conversation[]> {
 }
 
 /** Which kind of chat to use with this person. */
-export async function routeFor(myId: string, otherId: string, meIcellOnly: boolean): Promise<Route> {
+export async function routeFor(otherId: string, meIcellOnly: boolean): Promise<Route> {
   if (meIcellOnly) return 'icell'
   const { data } = await supabase.from('profiles').select('icell_only').eq('id', otherId).maybeSingle()
   return (data as { icell_only?: boolean } | null)?.icell_only ? 'icell' : 'iconnecto'
@@ -143,7 +143,7 @@ export function icellThread(myId: string, otherId: string): Thread {
   }
 }
 
-export function iconnectoThread(myId: string, otherId: string): Thread {
+export function iconnectoThread(otherId: string): Thread {
   let chatId: string | null = null
   const chat = async (): Promise<string> => {
     if (chatId) return chatId

@@ -89,14 +89,14 @@ function ThreadView({ myId, meIcellOnly, person, onBack, onCall }: { myId: strin
 
   useEffect(() => {
     let off = false
-    void routeFor(myId, person.id, meIcellOnly).then((r) => !off && setRoute(r))
+    void routeFor(person.id, meIcellOnly).then((r) => !off && setRoute(r))
     return () => {
       off = true
     }
-  }, [myId, person.id, meIcellOnly])
+  }, [person.id, meIcellOnly])
 
   const api = useMemo<ThreadApi | null>(
-    () => (route === 'iconnecto' ? iconnectoThread(myId, person.id) : route === 'icell' ? icellThread(myId, person.id) : null),
+    () => (route === 'iconnecto' ? iconnectoThread(person.id) : route === 'icell' ? icellThread(myId, person.id) : null),
     [route, myId, person.id],
   )
 
