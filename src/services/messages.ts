@@ -1,16 +1,12 @@
 import { channelName, supabase } from '@/lib/supabase'
 import type { Person } from '@/services/contacts'
-import { IC_BRIDGE } from '@/lib/flags'
+import { ic } from '@/lib/iconnecto'
 
 /**
- * Two kinds of chat live side by side:
- *  - 'iconnecto': between two people who both have iConnecto switched on. Same chat as in the iConnecto app (tables chats / messages).
- *  - 'icell':     with an iCell-only person (table messages).
- * The database enforces which one is allowed; the app picks the right one so the person never has to.
+ * Two kinds of chat: 'icell' (iCell people, this app's own database) and 'iconnecto' (people on iConnecto, reached through the linked
+ * iConnecto login, so it is the same chat as in the iConnecto app).
  */
 export type Route = 'iconnecto' | 'icell'
-/** 'needs-link' = this person uses iConnecto but my account is not linked to iConnecto yet. */
-export type RouteChoice = Route | 'needs-link'
 
 export interface ChatMessage {
   id: string
@@ -72,10 +68,9 @@ async function icellConversations(myId: string): Promise<Conversation[]> {
 
 /** iConnecto chats this person can see. Message requests (strangers) are left in iConnecto until accepted there. */
 async function iconnectoConversations(): Promise<Conversation[]> {
-  if (!IC_BRIDGE) return []
-  const mine = await supabase.rpc('my_chats')
+  const mine = await ic.rpc('my_chats')
   if (mine.error) return []
-  const reqs = await supabase.rpc('my_message_requests')
+  const reqs = await ic.rpc('my_message_requests')
   const requestIds = new Set(Array.isArray(reqs.data) ? (reqs.data as unknown[]).map(String) : [])
   return ((mine.data ?? []) as MyChatRow[])
     .filter((r) => r.last_message_at && !requestIds.has(r.chat_id))
@@ -91,18 +86,10 @@ async function iconnectoConversations(): Promise<Conversation[]> {
     }))
 }
 
-export async function listConversations(myId: string): Promise<Conversation[]> {
-  const [a, b] = await Promise.all([icellConversations(myId), iconnectoConversations().catch(() => [] as Conversation[])])
-  return [...a, ...b].sort((x, y) => y.lastAt.localeCompare(x.lastAt))
-}
-
-/** Which kind of chat to use with this person. */
-export async function routeFor(otherId: string, meIcellOnly: boolean): Promise<RouteChoice> {
-  if (!IC_BRIDGE) return 'icell'
-  const { data } = await supabase.from('profiles').select('icell_only').eq('id', otherId).maybeSingle()
-  const otherIcellOnly = (data as { icell_only?: boolean } | null)?.icell_only ?? false
-  if (otherIcellOnly) return 'icell'
-  return meIcellOnly ? 'needs-link' : 'iconnecto'
+/** kind 'icell' = iCell chats; 'iconnecto' = iConnecto chats (only when linked). */
+export async function listConversations(myId: string, kind: Route, linked: boolean): Promise<Conversation[]> {
+  const list = kind === 'icell' ? await icellConversations(myId) : linked ? await iconnectoConversations().catch(() => [] as Conversation[]) : []
+  return list.sort((x, y) => y.lastAt.localeCompare(x.lastAt))
 }
 
 export interface Thread {
@@ -153,7 +140,7 @@ export function iconnectoThread(otherId: string): Thread {
   let chatId: string | null = null
   const chat = async (): Promise<string> => {
     if (chatId) return chatId
-    const { data, error } = await supabase.rpc('get_or_create_dm', { p_other: otherId })
+    const { data, error } = await ic.rpc('get_or_create_dm', { p_other: otherId })
     if (error) throw new Error(error.message)
     chatId = String(data)
     return chatId
@@ -162,7 +149,7 @@ export function iconnectoThread(otherId: string): Thread {
     route: 'iconnecto',
     async load() {
       const id = await chat()
-      const { data, error } = await supabase.from('messages').select('id, sender_id, content, created_at').eq('chat_id', id).order('created_at', { ascending: false }).limit(200)
+      const { data, error } = await ic.from('messages').select('id, sender_id, content, created_at').eq('chat_id', id).order('created_at', { ascending: false }).limit(200)
       if (error) throw new Error(error.message)
       return ((data ?? []) as Array<{ id: string; sender_id: string; content: string; created_at: string }>)
         .map((r) => ({ id: r.id, sender_id: r.sender_id, body: r.content, created_at: r.created_at }))
@@ -170,18 +157,18 @@ export function iconnectoThread(otherId: string): Thread {
     },
     async send(body) {
       const id = await chat()
-      const { data, error } = await supabase.from('messages').insert({ chat_id: id, content: body.trim(), via: 'icell' }).select('id, sender_id, content, created_at').single()
+      const { data, error } = await ic.from('messages').insert({ chat_id: id, content: body.trim() }).select('id, sender_id, content, created_at').single()
       if (error) throw new Error(error.message)
       const r = data as { id: string; sender_id: string; content: string; created_at: string }
       return { id: r.id, sender_id: r.sender_id, body: r.content, created_at: r.created_at }
     },
     async markRead() {
-      const { error } = await supabase.rpc('mark_chat_read', { p_chat: await chat() })
+      const { error } = await ic.rpc('mark_chat_read', { p_chat: await chat() })
       if (error) throw new Error(error.message)
     },
     async subscribe(onMessage) {
       const id = await chat()
-      const ch = supabase
+      const ch = ic
         .channel(channelName(`icell-chat:${id}`))
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `chat_id=eq.${id}` }, (p) => {
           const r = p.new as { id: string; sender_id: string; content: string; created_at: string }
@@ -189,7 +176,7 @@ export function iconnectoThread(otherId: string): Thread {
         })
         .subscribe()
       return () => {
-        void supabase.removeChannel(ch)
+        void ic.removeChannel(ch)
       }
     },
   }
@@ -206,16 +193,15 @@ function subscribeIcell(myId: string, onMessage: (m: ChatMessage) => void): () =
 }
 
 /** Any new message for me, either kind: used to refresh the chat list and the unread badge. */
-export function subscribeAnyMessage(myId: string, onChange: () => void): () => void {
+export function subscribeAnyMessage(myId: string, linked: boolean, onChange: () => void): () => void {
   const offIcell = subscribeIcell(myId, onChange)
-  // Bridge only: iConnecto's own messages table lives in another project, so this is off for now.
-  if (!IC_BRIDGE) return offIcell
-  const ch = supabase
+  if (!linked) return offIcell
+  const ch = ic
     .channel(channelName(`icell-any:${myId}`))
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, onChange)
     .subscribe()
   return () => {
     offIcell()
-    void supabase.removeChannel(ch)
+    void ic.removeChannel(ch)
   }
 }

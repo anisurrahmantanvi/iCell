@@ -10,8 +10,8 @@ import { Calls } from './Calls'
 import { Chats } from './Chats'
 import { Contacts } from './Contacts'
 import { Icon } from '@/components/Icon'
-import { routeFor } from '@/services/messages'
-import { IC_BRIDGE } from '@/lib/flags'
+import { useIcLink } from '@/lib/iconnecto'
+import { IcPicker, IconnectoLinkCard } from './IconnectoLink'
 import { IncomingCall } from './IncomingCall'
 
 type Tab = 'chats' | 'iconnecto' | 'calls' | 'settings'
@@ -23,12 +23,9 @@ const ALL_TABS: Array<{ id: Tab; label: string }> = [
   { id: 'settings', label: 'Settings' },
 ]
 
-const TABS = ALL_TABS.filter((t) => IC_BRIDGE || t.id !== 'iconnecto')
-
 interface Me {
   username: string
   display_name: string | null
-  icell_only?: boolean
 }
 
 export function Home({ session }: { session: Session }) {
@@ -44,8 +41,12 @@ export function Home({ session }: { session: Session }) {
   const [unreadIconnecto, setUnreadIconnecto] = useState(0)
   const [picking, setPicking] = useState(false)
   const [callsVersion, setCallsVersion] = useState(0)
-  const [switching, setSwitching] = useState(false)
-  const [switchMsg, setSwitchMsg] = useState<string | null>(null)
+  const link = useIcLink()
+  const linked = link.userId !== null
+  const TABS = ALL_TABS.filter((t) => linked || t.id !== 'iconnecto')
+  useEffect(() => {
+    if (link.ready && !linked && tab === 'iconnecto') setTab('settings')
+  }, [link.ready, linked, tab])
 
   // Read-only: shows who is signed in, from the shared iConnecto profile.
   useEffect(() => {
@@ -98,37 +99,15 @@ export function Home({ session }: { session: Session }) {
     }
   }, [])
 
-  async function switchOnIconnecto() {
-    if (switching) return
-    setSwitching(true)
-    setSwitchMsg(null)
-    const { error } = await supabase.rpc('activate_iconnecto')
-    setSwitching(false)
-    if (error) {
-      setSwitchMsg(errorMessage(error))
-      return
-    }
-    setMe((m) => (m ? { ...m, icell_only: false } : m))
-    setSwitchMsg('iConnecto is on for this account. Open iConnecto and sign in with the same email and password.')
-  }
-
   const name = me?.display_name || me?.username || session.user.email || 'You'
 
-  async function openChatWith(p: Person) {
+  function openChatWith(p: Person) {
     setNotice(null)
-    const r = await routeFor(p.id, me?.icell_only ?? false)
-    if (r === 'needs-link') {
-      setPicking(false)
-      setTab('iconnecto')
-      setNotice('This person uses iConnecto. Link iConnecto (below) to message them. You can still call them.')
-      return
-    }
     setPicking(false)
     setChatWith(p)
-    setTab(r === 'iconnecto' ? 'iconnecto' : 'chats')
+    setTab('chats')
   }
 
-  const icellOnly = IC_BRIDGE ? me?.icell_only ?? false : false
   const showBar = chatWith === null && !picking && (tab === 'chats' || tab === 'iconnecto')
 
   return (
@@ -148,21 +127,23 @@ export function Home({ session }: { session: Session }) {
               <button type="button" className="icon" aria-label="Back" onClick={() => setPicking(false)}>←</button>
               <strong>New chat</strong>
             </div>
-            <Contacts onCall={(p) => void startCall(p)} onMessage={(p) => void openChatWith(p)} />
+            {tab === 'iconnecto' && link.userId ? (
+              <IcPicker icId={link.userId} onPick={(p) => { setPicking(false); setChatWith(p) }} />
+            ) : (
+            <Contacts onCall={(p) => void startCall(p)} onMessage={(p) => openChatWith(p)} />
+            )}
           </div>
         ) : null}
         {!picking && (tab === 'chats' || tab === 'iconnecto') ? (
           <Chats
             key={tab}
             myId={myId}
-            meIcellOnly={icellOnly}
+            icId={link.userId}
             kind={tab === 'iconnecto' ? 'iconnecto' : 'icell'}
             open={chatWith}
             onOpenChange={setChatWith}
             onCall={(p) => void startCall(p)}
             onUnread={tab === 'iconnecto' ? setUnreadIconnecto : setUnreadIcell}
-            onLink={() => void switchOnIconnecto()}
-            linking={switching}
           />
         ) : null}
         {!picking && tab === 'calls' ? <Calls myId={myId} onCall={(p) => void startCall(p)} version={callsVersion} /> : null}
@@ -173,22 +154,7 @@ export function Home({ session }: { session: Session }) {
               <p className="card__value">{name}</p>
               <p className="card__small">{session.user.email}</p>
             </div>
-            {IC_BRIDGE ? (
-            <div className="card">
-              <p className="card__value">iConnecto</p>
-              {icellOnly ? (
-                <>
-                  <p className="card__small">Not linked. This is an iCell-only account, so you are hidden in iConnecto and cannot send iConnecto messages. Link it to use iConnecto messages with this same account.</p>
-                  <button type="button" className="btn btn--primary btn--small" disabled={switching} onClick={() => void switchOnIconnecto()}>
-                    {switching ? 'Linking…' : 'Link iConnecto'}
-                  </button>
-                </>
-              ) : (
-                <p className="card__small">Linked. Messages you send here to people with iConnecto go to their iConnecto chat, marked with a small “ic”.</p>
-              )}
-            </div>
-            ) : null}
-            {switchMsg ? <p role="status" className="notice">{switchMsg}</p> : null}
+            <IconnectoLinkCard linkedEmail={link.email} />
             <CallAlerts />
             <button
               type="button"
