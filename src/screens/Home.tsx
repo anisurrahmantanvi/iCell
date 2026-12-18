@@ -5,13 +5,13 @@ import { disablePushForThisPhone, refreshPushIfAllowed } from '@/lib/push'
 import { createCall, setCallStatus } from '@/services/calls'
 import type { Person } from '@/services/contacts'
 import { ActiveCall } from './ActiveCall'
-import { CallAlerts } from './CallAlerts'
 import { Calls } from './Calls'
 import { Chats } from './Chats'
 import { Contacts } from './Contacts'
 import { Icon } from '@/components/Icon'
 import { useIcLink } from '@/lib/iconnecto'
-import { IcPicker, IconnectoLinkCard } from './IconnectoLink'
+import { IcPicker } from './IconnectoLink'
+import { Settings } from './Settings'
 import { IncomingCall } from './IncomingCall'
 
 type Tab = 'chats' | 'iconnecto' | 'calls' | 'settings'
@@ -98,7 +98,6 @@ export function Home({ session }: { session: Session }) {
     }
   }, [])
 
-  const name = me?.display_name || me?.username || session.user.email || 'You'
 
   function openChatWith(p: Person) {
     setNotice(null)
@@ -115,13 +114,6 @@ export function Home({ session }: { session: Session }) {
         <header className="top">
           <strong className="top__brand">iCell</strong>
           <button type="button" className="icon" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>⋮</button>
-        </header>
-      ) : null}
-      {chatWith === null && !picking && tab === 'settings' ? (
-        <header className="top top--back">
-          <button type="button" className="icon" aria-label="Back" onClick={() => setTab('chats')}>←</button>
-          <strong>Settings</strong>
-          <span />
         </header>
       ) : null}
       {menu ? (
@@ -163,27 +155,16 @@ export function Home({ session }: { session: Session }) {
           />
         ) : null}
         {!picking && tab === 'calls' ? <Calls myId={myId} onCall={(p) => void startCall(p)} version={callsVersion} /> : null}
-        {!picking && tab === 'settings' && (
-          <div className="settings">
-            <div className="card">
-              <p className="card__label">Profile</p>
-              <p className="card__value">{name}</p>
-              {me?.username ? <p className="card__small">@{me.username}</p> : null}
-              <p className="card__small">{session.user.email}</p>
-            </div>
-            <IconnectoLinkCard linkedEmail={link.email} />
-            <CallAlerts />
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                void disablePushForThisPhone().finally(() => void supabase.auth.signOut())
-              }}
-            >
-              Sign out
-            </button>
-          </div>
-        )}
+        {!picking && tab === 'settings' ? (
+          <Settings
+            session={session}
+            username={me?.username ?? null}
+            displayName={me?.display_name ?? null}
+            link={link}
+            onBack={() => setTab('chats')}
+            onNameSaved={(n) => setMe((m) => (m ? { ...m, display_name: n } : m))}
+          />
+        ) : null}
       </main>
 
       {showBar ? (

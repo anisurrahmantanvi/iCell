@@ -133,3 +133,18 @@ button, input { font: inherit; color: inherit; }
 .menu { position: fixed; top: calc(var(--sat) + 52px); right: 12px; z-index: 21; min-width: 210px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 6px 0; box-shadow: 0 8px 28px rgba(0, 0, 0, .35); display: grid; }
 .menu button { background: none; border: 0; text-align: left; padding: 14px 20px; font-size: 16px; color: var(--text); cursor: pointer; }
 .menu button:active { background: var(--line); }
+
+/* WhatsApp-style settings */
+.ws__bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0 8px; }
+.ws__bar strong { flex: 1; font-size: 20px; }
+.ws__bar .icon { color: var(--text); display: grid; place-items: center; }
+.ws__profile { display: grid; justify-items: center; gap: 4px; padding: 12px 0 20px; }
+.ws__profile .face--large { width: 112px; height: 112px; font-size: 44px; }
+.ws__name { font-size: 24px; font-weight: 700; margin: 8px 0 0; }
+.ws__user { color: var(--muted); margin: 0; }
+.ws__rows { list-style: none; margin: 0; padding: 0; display: grid; }
+.ws__row { width: 100%; display: flex; align-items: center; gap: 20px; background: none; border: 0; padding: 16px 8px; text-align: left; color: var(--text); cursor: pointer; }
+.ws__row svg { color: var(--muted); flex: none; }
+.ws__row span { display: grid; gap: 2px; }
+.ws__row strong { font-size: 17px; font-weight: 500; }
+.ws__row small { color: var(--muted); font-size: 14px; }

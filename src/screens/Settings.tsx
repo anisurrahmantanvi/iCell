@@ -1,0 +1,118 @@
+import { useState, type FormEvent } from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { Face } from '@/components/Face'
+import { Icon } from '@/components/Icon'
+import { disablePushForThisPhone } from '@/lib/push'
+import { errorMessage, supabase } from '@/lib/supabase'
+import type { IcLink } from '@/lib/iconnecto'
+import { CallAlerts } from './CallAlerts'
+import { IconnectoLinkCard } from './IconnectoLink'
+
+type Sub = 'iconnecto' | 'account' | 'notifications' | 'name' | null
+
+/** WhatsApp-style settings: profile on top, then rows. Only rows that really work are shown. */
+export function Settings({
+  session,
+  username,
+  displayName,
+  link,
+  onBack,
+  onNameSaved,
+}: {
+  session: Session
+  username: string | null
+  displayName: string | null
+  link: IcLink
+  onBack: () => void
+  onNameSaved: (name: string) => void
+}) {
+  const [sub, setSub] = useState<Sub>(null)
+  const [name, setName] = useState(displayName ?? '')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const shownName = displayName || username || session.user.email || 'You'
+  const person = { id: session.user.id, username: username ?? '', display_name: shownName, avatar_url: null, badge: null }
+
+  async function saveName(e: FormEvent) {
+    e.preventDefault()
+    const v = name.trim()
+    if (!v || saving) return
+    setSaving(true)
+    setError(null)
+    const { error: err } = await supabase.from('profiles').update({ display_name: v }).eq('id', session.user.id)
+    setSaving(false)
+    if (err) setError(errorMessage(err))
+    else {
+      onNameSaved(v)
+      setSub(null)
+    }
+  }
+
+  const title = sub === 'iconnecto' ? 'Linked iConnecto' : sub === 'account' ? 'Account' : sub === 'notifications' ? 'Notifications' : sub === 'name' ? 'Edit name' : 'Settings'
+
+  return (
+    <div className="ws">
+      <header className="ws__bar">
+        <button type="button" className="icon" aria-label="Back" onClick={() => (sub ? setSub(null) : onBack())}><Icon name="back" /></button>
+        <strong>{title}</strong>
+        {sub === null ? (
+          <button type="button" className="icon" aria-label="Edit name" onClick={() => { setName(displayName ?? ''); setSub('name') }}><Icon name="pencil" /></button>
+        ) : <span />}
+      </header>
+
+      {sub === null ? (
+        <>
+          <div className="ws__profile">
+            <Face person={person} size="large" />
+            <p className="ws__name">{shownName}</p>
+            {username ? <p className="ws__user">@{username}</p> : null}
+          </div>
+          <ul className="ws__rows">
+            <li>
+              <button type="button" className="ws__row" onClick={() => setSub('iconnecto')}>
+                <Icon name="link" />
+                <span><strong>Linked iConnecto</strong><small>{link.email ? `Linked as ${link.email}` : 'Not linked. Link your iConnecto account'}</small></span>
+              </button>
+            </li>
+            <li>
+              <button type="button" className="ws__row" onClick={() => setSub('account')}>
+                <Icon name="key" />
+                <span><strong>Account</strong><small>Email, sign out</small></span>
+              </button>
+            </li>
+            <li>
+              <button type="button" className="ws__row" onClick={() => setSub('notifications')}>
+                <Icon name="bell" />
+                <span><strong>Notifications</strong><small>Incoming call alerts</small></span>
+              </button>
+            </li>
+          </ul>
+        </>
+      ) : null}
+
+      {sub === 'iconnecto' ? <IconnectoLinkCard linkedEmail={link.email} /> : null}
+
+      {sub === 'account' ? (
+        <div className="settings">
+          <div className="card">
+            <p className="card__label">Email</p>
+            <p className="card__value">{session.user.email}</p>
+          </div>
+          <button type="button" className="btn" onClick={() => void disablePushForThisPhone().finally(() => void supabase.auth.signOut())}>Sign out</button>
+        </div>
+      ) : null}
+
+      {sub === 'notifications' ? <CallAlerts /> : null}
+
+      {sub === 'name' ? (
+        <form className="card" onSubmit={(e) => void saveName(e)}>
+          <label className="card__small">Name
+            <input type="text" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
+          </label>
+          {error ? <p role="alert" className="notice">{error}</p> : null}
+          <button type="submit" className="btn btn--primary btn--small" disabled={saving || !name.trim()}>{saving ? 'Saving…' : 'Save'}</button>
+        </form>
+      ) : null}
+    </div>
+  )
+}
