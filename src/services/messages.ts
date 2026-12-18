@@ -68,9 +68,8 @@ async function icellConversations(myId: string): Promise<Conversation[]> {
 
 /** iConnecto chats this person can see. Message requests (strangers) are left in iConnecto until accepted there. */
 async function iconnectoConversations(): Promise<Conversation[]> {
-  const mine = await ic.rpc('my_chats')
+  const [mine, reqs] = await Promise.all([ic.rpc('my_chats'), ic.rpc('my_message_requests')])
   if (mine.error) return []
-  const reqs = await ic.rpc('my_message_requests')
   const requestIds = new Set(Array.isArray(reqs.data) ? (reqs.data as unknown[]).map(String) : [])
   return ((mine.data ?? []) as MyChatRow[])
     .filter((r) => r.last_message_at && !requestIds.has(r.chat_id))

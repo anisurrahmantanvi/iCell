@@ -12,13 +12,15 @@ import { Icon } from '@/components/Icon'
 import { useIcLink } from '@/lib/iconnecto'
 import { IcPicker } from './IconnectoLink'
 import { Settings } from './Settings'
+import { Groups } from './Groups'
 import { IncomingCall } from './IncomingCall'
 
-type Tab = 'chats' | 'iconnecto' | 'calls' | 'settings'
+type Tab = 'chats' | 'iconnecto' | 'groups' | 'calls' | 'settings'
 
 const ALL_TABS: Array<{ id: Tab; label: string }> = [
   { id: 'chats', label: 'Chats' },
   { id: 'iconnecto', label: 'iConnecto' },
+  { id: 'groups', label: 'Groups' },
   { id: 'calls', label: 'Calls' },
   { id: 'settings', label: 'Settings' },
 ]
@@ -26,6 +28,7 @@ const ALL_TABS: Array<{ id: Tab; label: string }> = [
 interface Me {
   username: string
   display_name: string | null
+  avatar_url: string | null
 }
 
 export function Home({ session }: { session: Session }) {
@@ -36,6 +39,9 @@ export function Home({ session }: { session: Session }) {
   const [pushedCallId, setPushedCallId] = useState<string | null>(null)
   const myId = session.user.id
   const [chatWith, setChatWith] = useState<Person | null>(null)
+  const [chatKind, setChatKind] = useState<'icell' | 'iconnecto'>('icell')
+  const [groupsImmersive, setGroupsImmersive] = useState(false)
+  const [unreadGroups, setUnreadGroups] = useState(0)
   const [unreadIcell, setUnreadIcell] = useState(0)
   const [unreadIconnecto, setUnreadIconnecto] = useState(0)
   const [picking, setPicking] = useState(false)
@@ -53,7 +59,7 @@ export function Home({ session }: { session: Session }) {
     let off = false
     void supabase
       .from('profiles')
-      .select('username, display_name')
+      .select('username, display_name, avatar_url')
       .eq('id', myId)
       .maybeSingle()
       .then(({ data, error }) => {
@@ -102,6 +108,7 @@ export function Home({ session }: { session: Session }) {
   function openChatWith(p: Person) {
     setNotice(null)
     setPicking(false)
+    setChatKind('icell')
     setChatWith(p)
     setTab('chats')
   }
@@ -110,7 +117,7 @@ export function Home({ session }: { session: Session }) {
 
   return (
     <div className="shell">
-      {chatWith === null && !picking && tab !== 'settings' ? (
+      {chatWith === null && !picking && !groupsImmersive && tab !== 'settings' ? (
         <header className="top">
           <strong className="top__brand">iCell</strong>
           <button type="button" className="icon" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>⋮</button>
@@ -136,30 +143,48 @@ export function Home({ session }: { session: Session }) {
               <strong>New chat</strong>
             </div>
             {tab === 'iconnecto' && link.userId ? (
-              <IcPicker icId={link.userId} onPick={(p) => { setPicking(false); setChatWith(p) }} />
+              <IcPicker icId={link.userId} onPick={(p) => { setPicking(false); setChatKind('iconnecto'); setChatWith(p) }} />
             ) : (
             <Contacts onCall={(p) => void startCall(p)} onMessage={(p) => openChatWith(p)} />
             )}
           </div>
         ) : null}
-        {!picking && (tab === 'chats' || tab === 'iconnecto') ? (
+        {/* The chat lists stay mounted (just hidden), so switching tabs is instant instead of loading again. */}
+        <div style={{ display: !picking && tab === 'chats' ? 'block' : 'none' }}>
           <Chats
-            key={tab}
             myId={myId}
             icId={link.userId}
-            kind={tab === 'iconnecto' ? 'iconnecto' : 'icell'}
-            open={chatWith}
-            onOpenChange={setChatWith}
+            kind="icell"
+            open={chatKind === 'icell' ? chatWith : null}
+            onOpenChange={(p) => { if (p) setChatKind('icell'); setChatWith(p) }}
             onCall={(p) => void startCall(p)}
-            onUnread={tab === 'iconnecto' ? setUnreadIconnecto : setUnreadIcell}
+            onUnread={setUnreadIcell}
           />
+        </div>
+        {linked ? (
+          <div style={{ display: !picking && tab === 'iconnecto' ? 'block' : 'none' }}>
+            <Chats
+              myId={myId}
+              icId={link.userId}
+              kind="iconnecto"
+              open={chatKind === 'iconnecto' ? chatWith : null}
+              onOpenChange={(p) => { if (p) setChatKind('iconnecto'); setChatWith(p) }}
+              onCall={(p) => void startCall(p)}
+              onUnread={setUnreadIconnecto}
+            />
+          </div>
         ) : null}
+        <div style={{ display: !picking && tab === 'groups' ? 'block' : 'none' }}>
+          <Groups myId={myId} onImmersive={setGroupsImmersive} onUnread={setUnreadGroups} />
+        </div>
         {!picking && tab === 'calls' ? <Calls myId={myId} onCall={(p) => void startCall(p)} version={callsVersion} /> : null}
         {!picking && tab === 'settings' ? (
           <Settings
             session={session}
             username={me?.username ?? null}
             displayName={me?.display_name ?? null}
+            avatarUrl={me?.avatar_url ?? null}
+            onAvatarChanged={(u) => setMe((m) => (m ? { ...m, avatar_url: u } : m))}
             link={link}
             onBack={() => setTab('chats')}
             onNameSaved={(n) => setMe((m) => (m ? { ...m, display_name: n } : m))}
@@ -173,10 +198,10 @@ export function Home({ session }: { session: Session }) {
         </button>
       ) : null}
 
-      {chatWith === null && !picking && tab !== 'settings' ? (
+      {chatWith === null && !picking && !groupsImmersive && tab !== 'settings' ? (
         <nav className="tabs" aria-label="Main" style={{ gridTemplateColumns: `repeat(${TABS.length}, 1fr)` }}>
           {TABS.map((t) => {
-            const n = t.id === 'chats' ? unreadIcell : t.id === 'iconnecto' ? unreadIconnecto : 0
+            const n = t.id === 'chats' ? unreadIcell : t.id === 'iconnecto' ? unreadIconnecto : t.id === 'groups' ? unreadGroups : 0
             return (
               <button
                 key={t.id}
@@ -189,7 +214,7 @@ export function Home({ session }: { session: Session }) {
                 }}
               >
                 <span className="tabs__pill">
-                  <Icon name={t.id === 'chats' ? 'chat' : t.id === 'iconnecto' ? 'ic' : t.id === 'calls' ? 'phone' : 'gear'} />
+                  <Icon name={t.id === 'chats' ? 'chat' : t.id === 'iconnecto' ? 'ic' : t.id === 'groups' ? 'groups' : t.id === 'calls' ? 'phone' : 'gear'} />
                   {n > 0 ? <span className="badge badge--tab">{n}</span> : null}
                 </span>
                 <span className="tabs__label">{t.label}</span>

@@ -49,7 +49,8 @@ export async function linkIconnecto(email: string, password: string): Promise<vo
 }
 
 export async function unlinkIconnecto(): Promise<void> {
-  await ic.auth.signOut()
+  // 'local' only ends THIS phone's iCell link. The default (global) would also sign the person out of the iConnecto app and every other device.
+  await ic.auth.signOut({ scope: 'local' })
 }
 
 const LIKE_SAFE = /[%_,()\\]/g

@@ -1,4 +1,4 @@
-type Name = 'chat' | 'ic' | 'phone' | 'gear' | 'plus' | 'link' | 'key' | 'bell' | 'pencil' | 'back'
+type Name = 'chat' | 'ic' | 'phone' | 'gear' | 'plus' | 'link' | 'key' | 'bell' | 'pencil' | 'back' | 'groups'
 
 /** Small line icons for the bottom bar and the + button. Decorative: the text label next to them says what they are. */
 export function Icon({ name }: { name: Name }) {
@@ -65,6 +65,13 @@ export function Icon({ name }: { name: Name }) {
       return (
         <svg {...common}>
           <path d="M19 12H5M11 6l-6 6 6 6" />
+        </svg>
+      )
+    case 'groups':
+      return (
+        <svg {...common}>
+          <circle cx="9" cy="8" r="3" />
+          <path d="M3 20a6 6 0 0 1 12 0M16 5.5a3 3 0 0 1 0 5.5M18 14.5a6 6 0 0 1 3 5.5" />
         </svg>
       )
   }

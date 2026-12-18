@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Face } from '@/components/Face'
 import { Icon } from '@/components/Icon'
 import { disablePushForThisPhone } from '@/lib/push'
 import { errorMessage, supabase } from '@/lib/supabase'
 import type { IcLink } from '@/lib/iconnecto'
+import { removeProfilePhoto, setProfilePhoto } from '@/services/avatar'
 import { CallAlerts } from './CallAlerts'
 import { IconnectoLinkCard } from './IconnectoLink'
 
@@ -15,23 +16,58 @@ export function Settings({
   session,
   username,
   displayName,
+  avatarUrl,
   link,
   onBack,
   onNameSaved,
+  onAvatarChanged,
 }: {
   session: Session
   username: string | null
   displayName: string | null
+  avatarUrl: string | null
   link: IcLink
   onBack: () => void
   onNameSaved: (name: string) => void
+  onAvatarChanged: (url: string | null) => void
 }) {
+  const fileRef = useRef<HTMLInputElement | null>(null)
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const [photoError, setPhotoError] = useState<string | null>(null)
   const [sub, setSub] = useState<Sub>(null)
   const [name, setName] = useState(displayName ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const shownName = displayName || username || session.user.email || 'You'
-  const person = { id: session.user.id, username: username ?? '', display_name: shownName, avatar_url: null, badge: null }
+  const person = { id: session.user.id, username: username ?? '', display_name: shownName, avatar_url: avatarUrl, badge: null }
+
+  async function pickPhoto(file: File | undefined) {
+    if (!file || photoBusy) return
+    setPhotoBusy(true)
+    setPhotoError(null)
+    try {
+      onAvatarChanged(await setProfilePhoto(session.user.id, file))
+    } catch (e) {
+      setPhotoError(errorMessage(e))
+    } finally {
+      setPhotoBusy(false)
+      if (fileRef.current) fileRef.current.value = ''
+    }
+  }
+
+  async function dropPhoto() {
+    if (photoBusy) return
+    setPhotoBusy(true)
+    setPhotoError(null)
+    try {
+      await removeProfilePhoto(session.user.id)
+      onAvatarChanged(null)
+    } catch (e) {
+      setPhotoError(errorMessage(e))
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
 
   async function saveName(e: FormEvent) {
     e.preventDefault()
@@ -63,7 +99,13 @@ export function Settings({
       {sub === null ? (
         <>
           <div className="ws__profile">
-            <Face person={person} size="large" />
+            <button type="button" className="ws__avatar" aria-label="Change profile photo" disabled={photoBusy} onClick={() => fileRef.current?.click()}>
+              <Face person={person} size="large" />
+            </button>
+            <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => void pickPhoto(e.target.files?.[0])} />
+            {photoBusy ? <p className="muted">Saving photo…</p> : null}
+            {photoError ? <p role="alert" className="notice">{photoError}</p> : null}
+            {avatarUrl && !photoBusy ? <button type="button" className="btn btn--small" onClick={() => void dropPhoto()}>Remove photo</button> : null}
             <p className="ws__name">{shownName}</p>
             {username ? <p className="ws__user">@{username}</p> : null}
           </div>
