@@ -31,7 +31,6 @@ interface Me {
 export function Home({ session }: { session: Session }) {
   const [tab, setTab] = useState<Tab>('chats')
   const [me, setMe] = useState<Me | null>(null)
-  const [meError, setMeError] = useState(false)
   const [activeCall, setActiveCall] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [pushedCallId, setPushedCallId] = useState<string | null>(null)
@@ -58,9 +57,8 @@ export function Home({ session }: { session: Session }) {
       .eq('id', myId)
       .maybeSingle()
       .then(({ data, error }) => {
-        if (off) return
-        if (error || !data) setMeError(true)
-        else setMe(data as Me)
+        if (off || error || !data) return
+        setMe(data as Me)
       })
     return () => {
       off = true
