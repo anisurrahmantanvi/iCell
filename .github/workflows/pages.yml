@@ -28,8 +28,8 @@ jobs:
           cp dist/index.html dist/404.html
         env:
           # The URL and the PUBLISHABLE key are public by design (same as the APK build). Never a secret / service-role key.
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://hcfehacsfirzwjqqcabb.supabase.co' }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_sSm3MgXAmUpwFaPdwgPvUA_TmTFjstu' }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://igfgcrskkcsnioedsoku.supabase.co' }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_EXWDhrUJd-YXO5lDP3twaw_SG-DwDdI' }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

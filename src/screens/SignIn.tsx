@@ -95,7 +95,6 @@ export function SignIn() {
           password,
           options: {
             data: {
-              signup_app: 'icell',
               username: username.trim().toLowerCase(),
               display_name: name.trim() || username.trim(),
             },
@@ -104,7 +103,7 @@ export function SignIn() {
         if (err) setError(errorMessage(err))
         // Supabase hides whether an email is taken: it answers "ok" with a user that has no identities and sends no email.
         else if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-          setError('This email already has an account (iCell or iConnecto). No new account was made. Tap Sign in below and use the same password.')
+          setError('This email already has an iCell account. No new account was made. Tap Sign in below and use the same password.')
         } else if (!data.session) {
           setCode('')
           setMode('verify')
@@ -154,7 +153,7 @@ export function SignIn() {
       <div className="auth__mark" aria-hidden>iC</div>
       <h1>iCell</h1>
       <p className="auth__sub">
-        {signup ? 'Create an iCell account. You do not need iConnecto.' : 'Voice calls. Sign in with your iCell or iConnecto account.'}
+        {signup ? 'Create an iCell account. You do not need iConnecto.' : 'Voice calls and messages. Sign in with your iCell account.'}
       </p>
       <form onSubmit={submit} className="auth__form">
         {signup ? (

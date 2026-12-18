@@ -11,21 +11,24 @@ import { Chats } from './Chats'
 import { Contacts } from './Contacts'
 import { Icon } from '@/components/Icon'
 import { routeFor } from '@/services/messages'
+import { IC_BRIDGE } from '@/lib/flags'
 import { IncomingCall } from './IncomingCall'
 
 type Tab = 'chats' | 'iconnecto' | 'calls' | 'settings'
 
-const TABS: Array<{ id: Tab; label: string }> = [
+const ALL_TABS: Array<{ id: Tab; label: string }> = [
   { id: 'chats', label: 'Chats' },
   { id: 'iconnecto', label: 'iConnecto' },
   { id: 'calls', label: 'Calls' },
   { id: 'settings', label: 'Settings' },
 ]
 
+const TABS = ALL_TABS.filter((t) => IC_BRIDGE || t.id !== 'iconnecto')
+
 interface Me {
   username: string
   display_name: string | null
-  icell_only: boolean
+  icell_only?: boolean
 }
 
 export function Home({ session }: { session: Session }) {
@@ -49,7 +52,7 @@ export function Home({ session }: { session: Session }) {
     let off = false
     void supabase
       .from('profiles')
-      .select('username, display_name, icell_only')
+      .select('username, display_name')
       .eq('id', myId)
       .maybeSingle()
       .then(({ data, error }) => {
@@ -91,7 +94,7 @@ export function Home({ session }: { session: Session }) {
       setActiveCall(call.id)
     } catch (e) {
       const m = errorMessage(e)
-      setNotice(m.includes('icell_calls') ? 'Calls need a one-time database setup (icell_0002_calls.sql) that has not been run yet.' : m)
+      setNotice(m.includes('public.calls') ? 'Calls need a one-time database setup (icell_0002_calls.sql) that has not been run yet.' : m)
     }
   }, [])
 
@@ -125,7 +128,7 @@ export function Home({ session }: { session: Session }) {
     setTab(r === 'iconnecto' ? 'iconnecto' : 'chats')
   }
 
-  const icellOnly = me?.icell_only ?? false
+  const icellOnly = IC_BRIDGE ? me?.icell_only ?? false : false
   const showBar = chatWith === null && !picking && (tab === 'chats' || tab === 'iconnecto')
 
   return (
@@ -170,6 +173,7 @@ export function Home({ session }: { session: Session }) {
               <p className="card__value">{name}</p>
               <p className="card__small">{session.user.email}</p>
             </div>
+            {IC_BRIDGE ? (
             <div className="card">
               <p className="card__value">iConnecto</p>
               {icellOnly ? (
@@ -183,6 +187,7 @@ export function Home({ session }: { session: Session }) {
                 <p className="card__small">Linked. Messages you send here to people with iConnecto go to their iConnecto chat, marked with a small “ic”.</p>
               )}
             </div>
+            ) : null}
             {switchMsg ? <p role="status" className="notice">{switchMsg}</p> : null}
             <CallAlerts />
             <button

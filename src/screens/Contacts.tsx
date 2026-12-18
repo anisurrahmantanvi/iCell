@@ -67,7 +67,7 @@ export function Contacts({ onCall, onMessage }: { onCall: (p: Person) => void; o
     await reload()
   }
 
-  const setupMissing = loadError !== null && loadError.includes('icell_contacts')
+  const setupMissing = loadError !== null && loadError.includes('public.contacts')
 
   return (
     <div className="contacts">

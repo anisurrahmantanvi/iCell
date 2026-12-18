@@ -48,7 +48,7 @@ async function registerToken(): Promise<void> {
     remember(t.value)
     note('Phone got a token')
     void supabase
-      .rpc('icell_register_push_token', { p_token: t.value })
+      .rpc('register_push_token', { p_token: t.value })
       .then(({ error }) => note(error ? 'Saving token failed: ' + error.message : 'Token saved'))
   })
   await PushNotifications.addListener('registrationError', (e) => note('Registration error: ' + String(e.error)))
@@ -88,7 +88,7 @@ export async function disablePushForThisPhone(): Promise<void> {
   const token = remembered()
   if (!token) return
   try {
-    await supabase.rpc('icell_unregister_push_token', { p_token: token })
+    await supabase.rpc('unregister_push_token', { p_token: token })
     remember(null)
   } catch {
     /* best effort */

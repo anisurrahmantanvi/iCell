@@ -34,8 +34,8 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run build
         env:
-          VITE_SUPABASE_URL: ${{ inputs.supabase_url || vars.VITE_SUPABASE_URL || 'https://hcfehacsfirzwjqqcabb.supabase.co' }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ inputs.publishable_key || vars.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_sSm3MgXAmUpwFaPdwgPvUA_TmTFjstu' }}
+          VITE_SUPABASE_URL: ${{ inputs.supabase_url || vars.VITE_SUPABASE_URL || 'https://igfgcrskkcsnioedsoku.supabase.co' }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ inputs.publishable_key || vars.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_EXWDhrUJd-YXO5lDP3twaw_SG-DwDdI' }}
       - name: Add Capacitor (build-time only, package.json untouched)
         run: npm install --no-save --no-audit --no-fund @capacitor/cli@6 @capacitor/android@6
       - name: Create the Android project (files are bundled in the APK)

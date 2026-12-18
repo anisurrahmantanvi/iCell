@@ -22,7 +22,7 @@ export const personName = (p: Person | null): string => p?.display_name || p?.us
 
 /** My contacts, favourites first. Two plain queries (no table joins) so a missing table gives one clear error. */
 export async function listContacts(): Promise<Contact[]> {
-  const mine = await supabase.from('icell_contacts').select('contact_id, nickname, is_favorite, created_at')
+  const mine = await supabase.from('contacts').select('contact_id, nickname, is_favorite, created_at')
   if (mine.error) throw new Error(mine.error.message)
   const rows = (mine.data ?? []) as Array<Omit<Contact, 'person'>>
   if (rows.length === 0) return []
@@ -37,23 +37,23 @@ export async function listContacts(): Promise<Contact[]> {
 }
 
 export async function searchPeople(query: string): Promise<Person[]> {
-  const { data, error } = await supabase.rpc('icell_search_people', { p_query: query })
+  const { data, error } = await supabase.rpc('search_people', { p_query: query })
   if (error) throw new Error(error.message)
   return (data ?? []) as Person[]
 }
 
 export async function addContact(contactId: string): Promise<void> {
-  const { error } = await supabase.from('icell_contacts').insert({ contact_id: contactId })
+  const { error } = await supabase.from('contacts').insert({ contact_id: contactId })
   if (error) throw new Error(error.message)
 }
 
 export async function setFavorite(contactId: string, favorite: boolean): Promise<void> {
-  const { error } = await supabase.from('icell_contacts').update({ is_favorite: favorite }).eq('contact_id', contactId)
+  const { error } = await supabase.from('contacts').update({ is_favorite: favorite }).eq('contact_id', contactId)
   if (error) throw new Error(error.message)
 }
 
 export async function removeContact(contactId: string): Promise<void> {
-  const { error } = await supabase.from('icell_contacts').delete().eq('contact_id', contactId)
+  const { error } = await supabase.from('contacts').delete().eq('contact_id', contactId)
   if (error) throw new Error(error.message)
 }
 
