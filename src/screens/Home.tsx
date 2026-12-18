@@ -43,7 +43,8 @@ export function Home({ session }: { session: Session }) {
   const [callsVersion, setCallsVersion] = useState(0)
   const link = useIcLink()
   const linked = link.userId !== null
-  const TABS = ALL_TABS.filter((t) => linked || t.id !== 'iconnecto')
+  const TABS = ALL_TABS.filter((t) => t.id !== 'settings' && (linked || t.id !== 'iconnecto'))
+  const [menu, setMenu] = useState(false)
   useEffect(() => {
     if (link.ready && !linked && tab === 'iconnecto') setTab('settings')
   }, [link.ready, linked, tab])
@@ -112,11 +113,28 @@ export function Home({ session }: { session: Session }) {
 
   return (
     <div className="shell">
-      {chatWith === null && !picking ? (
+      {chatWith === null && !picking && tab !== 'settings' ? (
         <header className="top">
           <strong className="top__brand">iCell</strong>
-          <span className="top__who" title={meError ? 'Profile could not be loaded' : undefined}>{name}</span>
+          <button type="button" className="icon" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>⋮</button>
         </header>
+      ) : null}
+      {chatWith === null && !picking && tab === 'settings' ? (
+        <header className="top top--back">
+          <button type="button" className="icon" aria-label="Back" onClick={() => setTab('chats')}>←</button>
+          <strong>Settings</strong>
+          <span />
+        </header>
+      ) : null}
+      {menu ? (
+        <>
+          <button type="button" className="menu__scrim" aria-label="Close menu" onClick={() => setMenu(false)} />
+          <div className="menu" role="menu">
+            <button type="button" role="menuitem" onClick={() => { setMenu(false); setTab('settings') }}>Profile &amp; settings</button>
+            <button type="button" role="menuitem" onClick={() => { setMenu(false); setTab('settings') }}>{linked ? 'iConnecto account' : 'Link iConnecto'}</button>
+            <button type="button" role="menuitem" onClick={() => { setMenu(false); void disablePushForThisPhone().finally(() => void supabase.auth.signOut()) }}>Sign out</button>
+          </div>
+        </>
       ) : null}
 
       <main className="body">
@@ -150,8 +168,9 @@ export function Home({ session }: { session: Session }) {
         {!picking && tab === 'settings' && (
           <div className="settings">
             <div className="card">
-              <p className="card__label">Signed in as</p>
+              <p className="card__label">Profile</p>
               <p className="card__value">{name}</p>
+              {me?.username ? <p className="card__small">@{me.username}</p> : null}
               <p className="card__small">{session.user.email}</p>
             </div>
             <IconnectoLinkCard linkedEmail={link.email} />
@@ -175,8 +194,8 @@ export function Home({ session }: { session: Session }) {
         </button>
       ) : null}
 
-      {chatWith === null && !picking ? (
-        <nav className="tabs" aria-label="Main">
+      {chatWith === null && !picking && tab !== 'settings' ? (
+        <nav className="tabs" aria-label="Main" style={{ gridTemplateColumns: `repeat(${TABS.length}, 1fr)` }}>
           {TABS.map((t) => {
             const n = t.id === 'chats' ? unreadIcell : t.id === 'iconnecto' ? unreadIconnecto : 0
             return (

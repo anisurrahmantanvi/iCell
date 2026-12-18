@@ -124,3 +124,12 @@ button, input { font: inherit; color: inherit; }
 .wa-empty p { max-width: 34ch; }
 .wa-pick__top { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .wa-pick__top strong { font-size: 20px; }
+
+/* top-right menu (WhatsApp style) */
+.top .icon { font-size: 24px; color: var(--text); }
+.top--back { justify-content: flex-start; gap: 8px; }
+.top--back strong { flex: 1; }
+.menu__scrim { position: fixed; inset: 0; background: transparent; border: 0; z-index: 20; }
+.menu { position: fixed; top: calc(var(--sat) + 52px); right: 12px; z-index: 21; min-width: 210px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 6px 0; box-shadow: 0 8px 28px rgba(0, 0, 0, .35); display: grid; }
+.menu button { background: none; border: 0; text-align: left; padding: 14px 20px; font-size: 16px; color: var(--text); cursor: pointer; }
+.menu button:active { background: var(--line); }
