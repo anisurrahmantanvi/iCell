@@ -304,3 +304,8 @@ button, input { font: inherit; color: inherit; }
 .board__links { list-style:none; margin:0; padding:0; display:grid; gap:10px; }
 .board__links li { display:grid; gap:2px; }
 .board__links a { color:var(--accent); word-break:break-all; }
+
+/* No long-press text selection or callout anywhere except inside chat messages and text fields */
+html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+input, textarea, [contenteditable], .bubble, .bubble * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+img, a { -webkit-user-drag: none; -webkit-touch-callout: none; }

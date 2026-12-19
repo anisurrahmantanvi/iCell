@@ -30,7 +30,10 @@ export type AttKind = 'image' | 'once' | 'file' | 'audio' | 'voice' | 'loc' | 'l
 /** For chat lists: which kind of attachment (for the icon) and the text to show. The list keeps only the first characters, so a cut-off attachment is read loosely. */
 export function previewParts(content: string): { kind: AttKind | null; text: string } {
   if (!content.startsWith(PREFIX)) return { kind: null, text: content }
-  const { att, text } = parseAtt(content)
+  const parsed = parseAtt(content)
+  const att = parsed.att
+  // A list keeps only the start of a message, so a cut-off attachment cannot be read fully: show just its label.
+  const text = att ? parsed.text : ''
   const k = att?.k ?? /"k":"([a-z]+)"/.exec(content)?.[1]
   const once = att ? 'o' in att && !!att.o : /"o":1/.test(content)
   const map: Record<string, [AttKind, string]> = {
