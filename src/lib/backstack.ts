@@ -101,3 +101,13 @@ export function useBackLayer(active: boolean, close: () => void): void {
     return () => remove(id)
   }, [active])
 }
+
+/** The Android app asks this on the phone Back button: closes the top-most screen and answers true, or false if nothing is open. */
+if (typeof window !== 'undefined') {
+  ;(window as unknown as { __icellBack?: () => boolean }).__icellBack = () => {
+    const top = stack.pop()
+    if (!top) return false
+    top.close()
+    return true
+  }
+}

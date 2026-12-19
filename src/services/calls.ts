@@ -104,3 +104,34 @@ export async function listCallLog(myId: string): Promise<CallLogEntry[]> {
     ended_at: c.ended_at,
   }))
 }
+
+/** Strangers who tried to call me (their calls did not ring). One entry per person. */
+export async function listCallRequests(myId: string): Promise<Array<{ callerId: string; count: number; lastAt: string }>> {
+  const { data, error } = await supabase.from('calls').select('caller_id, created_at').eq('callee_id', myId).eq('status', 'request').order('created_at', { ascending: false }).limit(200)
+  if (error) throw new Error(error.message)
+  const by = new Map<string, { callerId: string; count: number; lastAt: string }>()
+  for (const r of (data ?? []) as Array<{ caller_id: string; created_at: string }>) {
+    const e = by.get(r.caller_id)
+    if (e) e.count += 1
+    else by.set(r.caller_id, { callerId: r.caller_id, count: 1, lastAt: r.created_at })
+  }
+  return [...by.values()]
+}
+
+/** Accepting or deleting a call request closes all pending ones from that person. */
+export async function clearCallRequests(callerId: string): Promise<void> {
+  const { error } = await supabase.from('calls').update({ status: 'declined' }).eq('caller_id', callerId).eq('status', 'request')
+  if (error) throw new Error(error.message)
+}
+
+export function subscribeCallRequests(userId: string, onRequest: () => void): () => void {
+  const channel = supabase
+    .channel(channelName(`icell-callreq:${userId}`))
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'calls', filter: `callee_id=eq.${userId}` }, (p) => {
+      if ((p.new as CallSession).status === 'request') onRequest()
+    })
+    .subscribe()
+  return () => {
+    void supabase.removeChannel(channel)
+  }
+}

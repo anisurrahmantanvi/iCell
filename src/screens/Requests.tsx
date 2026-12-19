@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Face } from '@/components/Face'
+import { previewOf } from '@/lib/att'
 import { Icon } from '@/components/Icon'
 import { errorMessage } from '@/lib/supabase'
 import { personName, type Person } from '@/services/contacts'
@@ -52,7 +53,7 @@ export function Requests({ onBack, onOpen, onChanged }: { onBack: () => void; on
         <button type="button" className="icon" aria-label="Back" onClick={onBack}><Icon name="back" /></button>
         <strong>Message requests</strong>
       </div>
-      <p className="muted wa-pad">These people are not in your contacts. They cannot see more of you until you accept. Replying also accepts them.</p>
+      <p className="muted wa-pad">These people are not in your contacts. Their calls do not ring until you accept. Replying also accepts them.</p>
       {error ? <p role="alert" className="notice">{error}</p> : null}
       {rows === null ? <p className="muted wa-pad">Loading…</p> : null}
       {rows !== null && rows.length === 0 ? <p className="muted wa-pad">No requests.</p> : null}
@@ -64,7 +65,7 @@ export function Requests({ onBack, onOpen, onChanged }: { onBack: () => void; on
               <span className="wa-row__text">
                 <span className="wa-row__top"><strong>{personName(r.person)}</strong></span>
                 <span className="wa-row__bottom">
-                  <span className="muted wa-row__preview">{r.last_body}</span>
+                  <span className="muted wa-row__preview">{r.calls > 0 ? `📞 Tried to call you${r.calls > 1 ? ` (${r.calls}×)` : ''}${r.last_body ? ' · ' : ''}` : ''}{previewOf(r.last_body)}</span>
                   {r.unread > 0 ? <span className="badge">{r.unread}</span> : null}
                 </span>
               </span>

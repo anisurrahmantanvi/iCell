@@ -11,6 +11,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.webkit.WebView;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -71,6 +72,22 @@ public class MainActivity extends BridgeActivity {
     // The page loads after the first insets pass, so repeat the injection for a few seconds.
     int[] delays = {400, 1200, 2500, 5000, 8000};
     for (int d : delays) handler.postDelayed(this::inject, d);
+
+    // Phone Back: ask the page to close its top-most screen (chat, menu, settings...); if nothing is open, minimise like a chat app.
+    getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+      @Override
+      public void handleOnBackPressed() {
+        if (getBridge() == null || getBridge().getWebView() == null) {
+          moveTaskToBack(true);
+          return;
+        }
+        getBridge().getWebView().evaluateJavascript(
+            "(function(){try{return window.__icellBack?window.__icellBack():false}catch(e){return false}})()",
+            value -> {
+              if (!"true".equals(value)) moveTaskToBack(true);
+            });
+      }
+    });
 
     handleCallIntent(getIntent());
   }

@@ -1,4 +1,4 @@
-export type CallStatus = 'ringing' | 'accepted' | 'declined' | 'cancelled' | 'missed' | 'ended' | 'failed'
+export type CallStatus = 'ringing' | 'request' | 'accepted' | 'declined' | 'cancelled' | 'missed' | 'ended' | 'failed'
 
 export interface CallSession {
   id: string

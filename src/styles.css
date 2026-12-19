@@ -244,3 +244,9 @@ button, input { font: inherit; color: inherit; }
 .thread__top .icon svg { width:24px; height:24px; }
 /* Full-screen views hide the main bar, so keep their own headers below the phone status bar. */
 .thread__top, .wa-pick__top, .ws__bar { padding-top: calc(var(--sat) + 6px); }
+
+.thread__who { display:flex; align-items:center; gap:10px; flex:1; min-width:0; background:none; border:0; padding:0; color:inherit; text-align:left; cursor:pointer; }
+.prof__hero { display:grid; justify-items:center; gap:4px; padding:12px 0 8px; text-align:center; }
+.prof__hero h2 { margin:6px 0 0; font-size:24px; }
+.prof__hero .face, .prof__hero img { width:110px; height:110px; }
+.prof__btns { display:flex; gap:10px; justify-content:center; padding:8px 0 12px; }

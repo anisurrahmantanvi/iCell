@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { errorMessage, supabase } from '@/lib/supabase'
 import { disablePushForThisPhone, refreshPushIfAllowed } from '@/lib/push'
-import { createCall, setCallStatus } from '@/services/calls'
+import { createCall, setCallStatus, subscribeCallRequests } from '@/services/calls'
 import type { Person } from '@/services/contacts'
 import { ActiveCall } from './ActiveCall'
 import { Calls } from './Calls'
@@ -71,7 +71,12 @@ export function Home({ session }: { session: Session }) {
   }, [])
   useEffect(() => {
     loadRequests()
-    return subscribeAnyMessage(myId, false, loadRequests)
+    const offMsg = subscribeAnyMessage(myId, false, loadRequests)
+    const offCall = subscribeCallRequests(myId, loadRequests)
+    return () => {
+      offMsg()
+      offCall()
+    }
   }, [myId, loadRequests])
 
   useEffect(() => {
@@ -121,7 +126,8 @@ export function Home({ session }: { session: Session }) {
     setNotice(null)
     try {
       const call = await createCall(person.id)
-      setActiveCall(call.id)
+      if (call.status === 'request') setNotice('They do not have you in their contacts yet, so the call did not ring. They got a call request and can accept it.')
+      else setActiveCall(call.id)
     } catch (e) {
       const m = errorMessage(e)
       setNotice(m.includes('public.calls') ? 'Calls need a one-time database setup (icell_0002_calls.sql) that has not been run yet.' : m)

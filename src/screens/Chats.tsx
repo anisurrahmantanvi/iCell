@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Profile } from './Profile'
+import { useBackLayer } from '@/lib/backstack'
 import { Face } from '@/components/Face'
 import { MessageBody } from '@/components/AttBubble'
 import { previewOf } from '@/lib/att'
@@ -182,12 +184,9 @@ export function Chats({
 }
 
 /** The small icon box on a chat's photo: iCell or iConnecto. */
+/** Only iConnecto chats carry a source icon; plain iCell chats stay clean. */
 function SourceBox({ route }: { route: Route }) {
-  return route === 'iconnecto' ? (
-    <span className="wa-src wa-src--ic" title="iConnecto chat"><Icon name="ic" /></span>
-  ) : (
-    <span className="wa-src wa-src--icell" title="iCell chat">iC</span>
-  )
+  return route === 'iconnecto' ? <span className="wa-src wa-src--ic" title="iConnecto chat"><Icon name="ic" /></span> : null
 }
 
 export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId: string; icId: string | null; route: Route; person: Person; onBack: () => void; onCall: (p: Person) => void }) {
@@ -199,6 +198,8 @@ export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId
   const [blocked, setBlocked] = useState(false)
   const endRef = useRef<HTMLDivElement | null>(null)
   const [presence, setPresence] = useState<Presence | undefined>()
+  const [profile, setProfile] = useState(false)
+  useBackLayer(profile, () => setProfile(false))
 
   // Online / last seen of this person (iCell people only; what they allow me to see).
   useEffect(() => {
@@ -275,15 +276,19 @@ export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId
     }
   }
 
+  if (profile) return <Profile person={person} route={route} onBack={() => setProfile(false)} onCall={onCall} />
+
   return (
     <div className="thread">
       <div className="thread__top">
         <button type="button" className="icon" aria-label="Back to chats" onClick={onBack}><Icon name="back" /></button>
-        <Face person={person} />
-        <span className="row__text">
-          <strong>{personName(person)}</strong>
-          <span className={presence?.online ? 'ws__online' : 'muted'}>{presenceText(presence) ?? `@${person.username}${route === 'iconnecto' ? ' · iConnecto' : ''}`}</span>
-        </span>
+        <button type="button" className="thread__who" aria-label="Open profile" onClick={() => setProfile(true)}>
+          <Face person={person} />
+          <span className="row__text">
+            <strong>{personName(person)}</strong>
+            <span className={presence?.online ? 'ws__online' : 'muted'}>{presenceText(presence) ?? `@${person.username}${route === 'iconnecto' ? ' · iConnecto' : ''}`}</span>
+          </span>
+        </button>
         {route === 'icell' ? <button type="button" className="btn btn--small btn--primary" onClick={() => onCall(person)}>Call</button> : null}
       </div>
       <div className="thread__msgs">

@@ -11,6 +11,7 @@ function label(e: CallLogEntry): { text: string; bad: boolean } {
     const secs = e.started_at && e.ended_at ? Math.max(0, Math.round((new Date(e.ended_at).getTime() - new Date(e.started_at).getTime()) / 1000)) : 0
     return { text: `${e.outgoing ? 'Outgoing' : 'Incoming'}${secs ? ` · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : ''}`, bad: false }
   }
+  if (e.status === 'request') return { text: e.outgoing ? 'Outgoing · call request sent' : 'Call request', bad: false }
   if (e.outgoing) return { text: e.status === 'declined' ? 'Outgoing · declined' : e.status === 'failed' ? 'Outgoing · failed' : 'Outgoing · no answer', bad: false }
   return { text: e.status === 'declined' ? 'Incoming · declined' : 'Missed call', bad: e.status !== 'declined' }
 }
