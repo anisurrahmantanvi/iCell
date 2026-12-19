@@ -4,6 +4,7 @@ import { ic } from '@/lib/iconnecto'
 import { supabase } from '@/lib/supabase'
 import { parseAtt, type Att } from '@/lib/att'
 import { AttIcon } from '@/components/AttIcon'
+import { getLinkPreview, URL_RE, type LinkPreview } from '@/services/linkPreview'
 import { getLive, isLiveRunning, stopLive, type LiveRow } from '@/services/live'
 
 type Route = 'icell' | 'iconnecto'
@@ -20,7 +21,7 @@ async function signed(route: Route, path: string): Promise<string> {
   return data.signedUrl
 }
 
-function useUrl(route: Route, path: string | null) {
+export function useUrl(route: Route, path: string | null) {
   const [url, setUrl] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -187,10 +188,50 @@ function Live({ id, until, mine }: { id: string; until: string; mine: boolean })
   )
 }
 
+function LinkCard({ url }: { url: string }) {
+  const [p, setP] = useState<LinkPreview | null | undefined>(undefined)
+  useEffect(() => {
+    let off = false
+    void getLinkPreview(url).then((r) => !off && setP(r))
+    return () => {
+      off = true
+    }
+  }, [url])
+  if (!p) return null
+  return (
+    <a className="lcard" href={p.url} target="_blank" rel="noreferrer noopener">
+      {p.image ? <img src={p.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none' }} /> : null}
+      <span className="lcard__body">
+        <strong>{p.title}</strong>
+        {p.description ? <span className="lcard__desc">{p.description}</span> : null}
+        <span className="lcard__site">{p.site}</span>
+      </span>
+    </a>
+  )
+}
+
+/** Plain text where links are tappable and the first one gets a preview card. */
+function TextWithLinks({ text }: { text: string }) {
+  const m = URL_RE.exec(text)
+  if (!m) return <span>{text}</span>
+  const url = m[0].replace(/[).,;!?]+$/, '')
+  const parts = text.split(url)
+  return (
+    <span className="att">
+      <span>
+        {parts[0]}
+        <a className="att__file" href={url} target="_blank" rel="noreferrer noopener">{url}</a>
+        {parts.slice(1).join(url)}
+      </span>
+      <LinkCard url={url} />
+    </span>
+  )
+}
+
 /** A chat message body: plain text, or an attachment (photo, view-once, voice, audio, file, location, live location, contact, event). */
 export function MessageBody({ content, route, messageId, mine }: { content: string; route: Route; messageId: string; mine: boolean }) {
   const { att, text } = parseAtt(content)
-  if (!att) return <span>{content}</span>
+  if (!att) return <TextWithLinks text={content} />
   let body: React.ReactNode
   if (att.k === 'image' || att.k === 'file' || att.k === 'audio' || att.k === 'voice') body = <Media route={route} att={att} messageId={messageId} mine={mine} />
   else if (att.k === 'live') body = route === 'icell' ? <Live id={att.id} until={att.until} mine={mine} /> : <span className="att__note"><AttIcon kind="live" /> Live location</span>
@@ -204,10 +245,11 @@ export function MessageBody({ content, route, messageId, mine }: { content: stri
   else if (att.k === 'contact') body = <span><AttIcon kind="contact" /> Contact: {att.dn ?? ''} @{att.u}</span>
   else if (att.k === 'event') body = <span><AttIcon kind="event" /> {att.t}{att.w ? ` · ${att.w}` : ''} · {new Date(att.at).toLocaleString()}</span>
   else body = null
+  const isPhoto = att.k === 'image'
   return (
-    <span className="att">
+    <span className={isPhoto ? 'att att--photo' : 'att'}>
       {body}
-      {text ? <span>{text}</span> : null}
+      {text ? <span className={isPhoto ? 'att__cap' : undefined}>{text}</span> : null}
     </span>
   )
 }

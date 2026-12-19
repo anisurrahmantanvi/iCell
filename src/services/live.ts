@@ -4,15 +4,24 @@ import { supabase } from '@/lib/supabase'
 interface Running { watch: number; timer: number; last: number }
 const running = new Map<string, Running>()
 
-function position(): Promise<GeolocationPosition> {
-  return new Promise((resolve, reject) => {
-    if (!('geolocation' in navigator)) return reject(new Error('This phone cannot share location.'))
-    navigator.geolocation.getCurrentPosition(resolve, (e) => reject(new Error(e.code === 1 ? 'Location permission was denied. Allow location for iCell in phone settings.' : 'Could not get your location. Turn on GPS and try again.')), {
-      enableHighAccuracy: true,
-      timeout: 20_000,
-      maximumAge: 5_000,
-    })
-  })
+function once(high: boolean, timeout: number): Promise<GeolocationPosition> {
+  return new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: high, timeout, maximumAge: high ? 5_000 : 120_000 }))
+}
+
+/** GPS first; if that is slow (indoors) fall back to the network position, which is usually enough. */
+async function position(): Promise<GeolocationPosition> {
+  if (!('geolocation' in navigator)) throw new Error('This phone cannot share location.')
+  try {
+    return await once(true, 8_000)
+  } catch (e1) {
+    if ((e1 as GeolocationPositionError).code === 1) throw new Error('Location permission was denied. Allow location for iCell in the phone settings.')
+    try {
+      return await once(false, 15_000)
+    } catch (e2) {
+      if ((e2 as GeolocationPositionError).code === 1) throw new Error('Location permission was denied. Allow location for iCell in the phone settings.')
+      throw new Error('Could not get your location. Turn on Location (GPS) in the phone, go near a window and try again.')
+    }
+  }
 }
 
 /** One-time position (for "Send my current location"). */

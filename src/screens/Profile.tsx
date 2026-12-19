@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import { Face } from '@/components/Face'
 import { Icon } from '@/components/Icon'
 import { errorMessage } from '@/lib/supabase'
+import { MediaBoard } from '@/components/MediaBoard'
+import type { ChatMessage } from '@/services/messages'
 import { blockPerson, iBlocked, unblockPerson } from '@/services/blocks'
 import { addContact, listContacts, personName, removeContact, type Person } from '@/services/contacts'
 
 /** Someone's profile, opened from the chat header: photo, name, how to reach them, and whether they are in my contacts. */
-export function Profile({ person, route, onBack, onCall }: { person: Person; route: 'icell' | 'iconnecto'; onBack: () => void; onCall: (p: Person, video?: boolean) => void }) {
+export function Profile({ person, route, msgs, onBack, onCall }: { person: Person; route: 'icell' | 'iconnecto'; msgs: ChatMessage[]; onBack: () => void; onCall: (p: Person, video?: boolean) => void }) {
   const [inContacts, setInContacts] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
   const [blockedByMe, setBlockedByMe] = useState<boolean | null>(null)
@@ -78,6 +80,7 @@ export function Profile({ person, route, onBack, onCall }: { person: Person; rou
         {route === 'icell' ? <button type="button" className="btn" onClick={() => { onBack(); onCall(person) }}>Call</button> : null}
         {route === 'icell' ? <button type="button" className="btn" onClick={() => { onBack(); onCall(person, true) }}>Video</button> : null}
       </div>
+      <MediaBoard msgs={msgs} route={route} />
       {route === 'icell' && inContacts !== null ? (
         <div className="card">
           <p className="card__value">{inContacts ? 'In your contacts' : 'Not in your contacts'}</p>

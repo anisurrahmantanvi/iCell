@@ -368,7 +368,7 @@ export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId
     }
   }
 
-  if (profile) return <Profile person={person} route={route} onBack={() => setProfile(false)} onCall={onCall} />
+  if (profile) return <Profile person={person} route={route} msgs={msgs ?? []} onBack={() => setProfile(false)} onCall={onCall} />
 
   return (
     <div className="thread">
