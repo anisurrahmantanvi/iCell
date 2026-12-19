@@ -63,7 +63,7 @@ export function Home({ session }: { session: Session }) {
   useBackLayer(requestsOpen, () => setRequestsOpen(false))
   useBackLayer(menu, () => setMenu(false))
   // "I am online" signal (Last seen / Online status), once a minute while the app is open.
-  useEffect(() => startHeartbeat(), [myId])
+  useEffect(() => startHeartbeat(myId, !!link.userId), [myId, link.userId])
 
   // Message requests: how many people are waiting.
   const loadRequests = useCallback(() => {

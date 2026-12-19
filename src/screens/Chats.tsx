@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Face } from '@/components/Face'
 import { Icon } from '@/components/Icon'
-import { getPresence, presenceText, type Presence } from '@/services/presence'
+import { getIcPresence, getPresence, presenceText, type Presence } from '@/services/presence'
 import { searchMessages, type MessageHit } from '@/services/search'
 import { errorMessage } from '@/lib/supabase'
 import { personName, type Person } from '@/services/contacts'
@@ -95,11 +95,15 @@ export function Chats({
   })
 
   const [onlineMap, setOnlineMap] = useState<Map<string, Presence>>(new Map())
-  const idsKey = (convos ?? []).filter((c) => c.route === 'icell' && c.person).map((c) => c.person!.id).join(',')
+  const idsKey = (convos ?? []).filter((c) => c.person).map((c) => `${c.route}:${c.person!.id}`).join(',')
   useEffect(() => {
     if (!idsKey) return
     let off = false
-    const load = () => void getPresence(idsKey.split(',')).then((m) => !off && setOnlineMap(m))
+    const load = () => {
+      const keys = idsKey.split(',')
+      const pick = (r: string) => keys.filter((k) => k.startsWith(r + ':')).map((k) => k.slice(r.length + 1))
+      void Promise.all([getPresence(pick('icell')), getIcPresence(pick('iconnecto'))]).then(([a, b]) => !off && setOnlineMap(new Map([...a, ...b])))
+    }
     load()
     const t = window.setInterval(load, 30_000)
     return () => {
@@ -133,7 +137,7 @@ export function Chats({
               <span className="wa-av">
                 <Face person={c.person} size="large" />
                 <SourceBox route={c.route} />
-                {c.route === 'icell' && c.person && onlineMap.get(c.person.id)?.online ? <span className="wa-dot" title="online" /> : null}
+                {c.person && onlineMap.get(c.person.id)?.online ? <span className="wa-dot" title="online" /> : null}
               </span>
               <span className="wa-row__text">
                 <span className="wa-row__top">
@@ -196,9 +200,8 @@ export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId
 
   // Online / last seen of this person (iCell people only; what they allow me to see).
   useEffect(() => {
-    if (route !== 'icell') return
     let off = false
-    const load = () => void getPresence([person.id]).then((m) => !off && setPresence(m.get(person.id)))
+    const load = () => void (route === 'iconnecto' ? getIcPresence : getPresence)([person.id]).then((m) => !off && setPresence(m.get(person.id)))
     load()
     const t = window.setInterval(load, 30_000)
     return () => {
@@ -277,7 +280,7 @@ export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId
         <Face person={person} />
         <span className="row__text">
           <strong>{personName(person)}</strong>
-          <span className={presence?.online ? 'ws__online' : 'muted'}>{(route === 'icell' ? presenceText(presence) : null) ?? `@${person.username}${route === 'iconnecto' ? ' · iConnecto' : ''}`}</span>
+          <span className={presence?.online ? 'ws__online' : 'muted'}>{presenceText(presence) ?? `@${person.username}${route === 'iconnecto' ? ' · iConnecto' : ''}`}</span>
         </span>
         {route === 'icell' ? <button type="button" className="btn btn--small btn--primary" onClick={() => onCall(person)}>Call</button> : null}
       </div>
