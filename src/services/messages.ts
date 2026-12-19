@@ -48,8 +48,10 @@ async function icellConversations(myId: string): Promise<Conversation[]> {
   const { data, error } = await supabase.from('messages').select(ICELL_COLS).order('created_at', { ascending: false }).limit(300)
   if (error) throw new Error(error.message)
   const byOther = new Map<string, Conversation>()
+  const iSent = new Set<string>()
   for (const m of (data ?? []) as IcellRow[]) {
     const otherId = m.sender_id === myId ? m.recipient_id : m.sender_id
+    if (m.sender_id === myId) iSent.add(otherId)
     let c = byOther.get(otherId)
     if (!c) {
       c = { key: `icell:${otherId}`, otherId, person: null, route: 'icell', lastBody: m.body, lastAt: m.created_at, lastFromMe: m.sender_id === myId, unread: 0 }
@@ -57,7 +59,10 @@ async function icellConversations(myId: string): Promise<Conversation[]> {
     }
     if (m.recipient_id === myId && !m.read_at) c.unread += 1
   }
-  const list = [...byOther.values()]
+  // A chat belongs in Chats when the person is in my contacts or I have written to them. Others are "message requests".
+  const cts = await supabase.from('contacts').select('contact_id')
+  const mine = new Set(((cts.data ?? []) as Array<{ contact_id: string }>).map((c) => c.contact_id))
+  const list = [...byOther.values()].filter((c) => iSent.has(c.otherId) || mine.has(c.otherId))
   if (list.length === 0) return []
   const ppl = await supabase.from('profiles').select(PERSON_COLS).in('id', list.map((c) => c.otherId))
   if (ppl.error) throw new Error(ppl.error.message)
@@ -85,10 +90,13 @@ async function iconnectoConversations(): Promise<Conversation[]> {
     }))
 }
 
-/** kind 'icell' = iCell chats; 'iconnecto' = iConnecto chats (only when linked). */
-export async function listConversations(myId: string, kind: Route, linked: boolean): Promise<Conversation[]> {
-  const list = kind === 'icell' ? await icellConversations(myId) : linked ? await iconnectoConversations().catch(() => [] as Conversation[]) : []
-  return list.sort((x, y) => y.lastAt.localeCompare(x.lastAt))
+/** kind 'all' = iCell chats plus iConnecto chats (when linked); 'iconnecto' = only the iConnecto chats. */
+export async function listConversations(myId: string, kind: 'all' | 'iconnecto', linked: boolean): Promise<Conversation[]> {
+  const [a, b] = await Promise.all([
+    kind === 'all' ? icellConversations(myId) : Promise.resolve([] as Conversation[]),
+    linked ? iconnectoConversations().catch(() => [] as Conversation[]) : Promise.resolve([] as Conversation[]),
+  ])
+  return [...a, ...b].sort((x, y) => y.lastAt.localeCompare(x.lastAt))
 }
 
 export interface Thread {

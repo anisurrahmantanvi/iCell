@@ -1,0 +1,71 @@
+import { useEffect, useState } from 'react'
+import { errorMessage } from '@/lib/supabase'
+import { DEFAULT_PRIVACY, loadPrivacy, savePrivacy, type LastSeenWho, type OnlineWho, type PrivacySettings } from '@/services/privacy'
+
+function Choice<T extends string>({ title, hint, value, options, onChange }: { title: string; hint: string; value: T; options: Array<{ v: T; label: string }>; onChange: (v: T) => void }) {
+  return (
+    <fieldset className="pv">
+      <legend>{title}</legend>
+      <p className="pv__hint">{hint}</p>
+      {options.map((o) => (
+        <label key={o.v} className="pv__opt">
+          <input type="radio" name={title} checked={value === o.v} onChange={() => onChange(o.v)} />
+          <span>{o.label}</span>
+        </label>
+      ))}
+    </fieldset>
+  )
+}
+
+/** Privacy: who sees my last seen and online status, how message requests work, and the policy. */
+export function PrivacySettingsPage({ userId, onOpenPolicy }: { userId: string; onOpenPolicy: () => void }) {
+  const [s, setS] = useState<PrivacySettings | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    void loadPrivacy(userId).then(setS).catch((e) => {
+      setError(errorMessage(e))
+      setS(DEFAULT_PRIVACY)
+    })
+  }, [userId])
+
+  async function change(next: PrivacySettings) {
+    const prev = s
+    setS(next)
+    setError(null)
+    try {
+      await savePrivacy(userId, next)
+    } catch (e) {
+      setError(errorMessage(e))
+      if (prev) setS(prev)
+    }
+  }
+
+  if (!s) return <p className="muted">Loading…</p>
+  return (
+    <div className="settings">
+      {error ? <p role="alert" className="notice">{error}</p> : null}
+      <Choice<LastSeenWho>
+        title="Last seen"
+        hint="Who can see when you were last in iCell."
+        value={s.last_seen}
+        options={[{ v: 'everyone', label: 'Everyone' }, { v: 'contacts', label: 'My contacts' }, { v: 'nobody', label: 'Nobody' }]}
+        onChange={(v) => void change({ ...s, last_seen: v })}
+      />
+      <Choice<OnlineWho>
+        title="Online status"
+        hint="Who can see that you are online right now."
+        value={s.online}
+        options={[{ v: 'everyone', label: 'Everyone' }, { v: 'same', label: 'Same as last seen' }]}
+        onChange={(v) => void change({ ...s, online: v })}
+      />
+      <div className="card">
+        <p className="card__value">Message requests</p>
+        <p className="card__small">When someone who is not in your contacts writes to you, the chat waits in Message requests until you accept, reply or delete it. Always on.</p>
+      </div>
+      <button type="button" className="ws__row" onClick={onOpenPolicy}>
+        <span><strong>Privacy policy</strong><small>What iCell stores and why</small></span>
+      </button>
+    </div>
+  )
+}

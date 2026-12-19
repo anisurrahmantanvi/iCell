@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Face } from '@/components/Face'
+import { Icon } from '@/components/Icon'
+import { getPresence, presenceText, type Presence } from '@/services/presence'
+import { searchMessages, type MessageHit } from '@/services/search'
 import { errorMessage } from '@/lib/supabase'
 import { personName, type Person } from '@/services/contacts'
 import {
@@ -24,30 +27,32 @@ function dayOrTime(iso: string): string {
   return d.toLocaleDateString([], { day: '2-digit', month: '2-digit', year: '2-digit' })
 }
 
-/** The chat list. When `open` is set (from Contacts) that person's chat is shown at once. */
+/** The chat list: iCell chats (plus iConnecto chats when linked) with a small icon box for where each chat lives. */
 export function Chats({
   myId,
   icId,
   kind,
-  open,
-  onOpenChange,
-  onCall,
+  onOpen,
   onUnread,
+  requestCount,
+  onOpenRequests,
 }: {
   myId: string
   /** My iConnecto user id when iConnecto is linked, otherwise null. */
   icId: string | null
-  /** 'icell' = chats with iCell people. 'iconnecto' = the iConnecto chats (only shown when linked). */
-  kind: Route
-  open: Person | null
-  onOpenChange: (p: Person | null) => void
-  onCall: (p: Person) => void
-  /** Reports the unread total for this tab. */
+  /** 'all' = everything; 'iconnecto' = only the iConnecto chats (the iConnecto tab). */
+  kind: 'all' | 'iconnecto'
+  onOpen: (p: Person, route: Route) => void
+  /** Reports the unread total for this list. */
   onUnread: (n: number) => void
+  requestCount?: number
+  onOpenRequests?: () => void
 }) {
   const [convos, setConvos] = useState<Conversation[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [q, setQ] = useState('')
+  const [hits, setHits] = useState<MessageHit[]>([])
+  const seq = useRef(0)
   const linked = icId !== null
 
   const reload = useCallback(async () => {
@@ -58,17 +63,31 @@ export function Chats({
       onUnread(list.reduce((n, c) => n + c.unread, 0))
     } catch (e) {
       setError(errorMessage(e))
-      setConvos([])
+      setConvos((c) => c ?? [])
     }
   }, [myId, kind, linked, onUnread])
 
   useEffect(() => {
     void reload()
-  }, [reload, open])
+  }, [reload])
 
   useEffect(() => subscribeAnyMessage(myId, linked, () => void reload()), [myId, linked, reload])
 
-  if (open) return <ThreadView myId={myId} icId={icId} route={kind} person={open} onBack={() => onOpenChange(null)} onCall={onCall} />
+  // Message search: looks inside the text of my iCell messages, after a short pause.
+  useEffect(() => {
+    const term = q.trim()
+    const mine = ++seq.current
+    if (kind !== 'all' || term.length < 2) {
+      setHits([])
+      return
+    }
+    const t = window.setTimeout(() => {
+      searchMessages(myId, term)
+        .then((r) => seq.current === mine && setHits(r))
+        .catch(() => seq.current === mine && setHits([]))
+    }, 300)
+    return () => window.clearTimeout(t)
+  }, [q, kind, myId])
 
   const shown = (convos ?? []).filter((c) => {
     const t = q.trim().toLowerCase()
@@ -78,19 +97,29 @@ export function Chats({
   return (
     <div className="wa-list">
       <label className="wa-search">
-        <span className="sr">Search chats</span>
-        <input type="search" placeholder={kind === 'iconnecto' ? 'Search iConnecto chats' : 'Search chats'} value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" />
+        <span className="sr">Search chats and messages</span>
+        <input type="search" placeholder={kind === 'iconnecto' ? 'Search iConnecto chats' : 'Search chats and messages'} value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" />
       </label>
       {error ? <p role="alert" className="notice">{error}</p> : null}
+      {kind === 'all' && (requestCount ?? 0) > 0 && !q.trim() ? (
+        <button type="button" className="wa-req" onClick={onOpenRequests}>
+          <span className="wa-req__ico" aria-hidden>✉</span>
+          <span><strong>Message requests</strong><small>People who are not in your contacts</small></span>
+          <span className="badge">{requestCount}</span>
+        </button>
+      ) : null}
       {convos === null ? <p className="muted wa-pad">Loading…</p> : null}
-      {convos !== null && convos.length === 0 && !error ? (
-        <p className="muted wa-pad">{kind === 'iconnecto' ? 'No iConnecto chats yet. Tap + and choose a person who has iConnecto linked.' : 'No chats yet. Tap + to start one.'}</p>
+      {convos !== null && convos.length === 0 && !error && !q.trim() ? (
+        <p className="muted wa-pad">{kind === 'iconnecto' ? 'No iConnecto chats yet. Tap + and search for a person on iConnecto.' : 'No chats yet. Tap + to start one.'}</p>
       ) : null}
       <ul className="wa-rows">
         {shown.map((c) => (
           <li key={c.key}>
-            <button type="button" className="wa-row" onClick={() => c.person && onOpenChange(c.person)} disabled={!c.person}>
-              <Face person={c.person} size="large" />
+            <button type="button" className="wa-row" onClick={() => c.person && onOpen(c.person, c.route)} disabled={!c.person}>
+              <span className="wa-av">
+                <Face person={c.person} size="large" />
+                <SourceBox route={c.route} />
+              </span>
               <span className="wa-row__text">
                 <span className="wa-row__top">
                   <strong>{personName(c.person)}</strong>
@@ -105,11 +134,42 @@ export function Chats({
           </li>
         ))}
       </ul>
+      {hits.length > 0 ? (
+        <>
+          <p className="gx__label wa-pad">Messages</p>
+          <ul className="wa-rows">
+            {hits.map((h) => (
+              <li key={h.id}>
+                <button type="button" className="wa-row" onClick={() => h.person && onOpen(h.person, 'icell')} disabled={!h.person}>
+                  <span className="wa-av"><Face person={h.person} size="large" /><SourceBox route="icell" /></span>
+                  <span className="wa-row__text">
+                    <span className="wa-row__top">
+                      <strong>{personName(h.person)}</strong>
+                      <span className="wa-row__time">{dayOrTime(h.created_at)}</span>
+                    </span>
+                    <span className="wa-row__bottom"><span className="muted wa-row__preview">{h.fromMe ? 'You: ' : ''}{h.body}</span></span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {q.trim().length >= 2 && kind === 'all' && shown.length === 0 && hits.length === 0 ? <p className="muted wa-pad">Nothing found.</p> : null}
     </div>
   )
 }
 
-function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId: string; icId: string | null; route: Route; person: Person; onBack: () => void; onCall: (p: Person) => void }) {
+/** The small icon box on a chat's photo: iCell or iConnecto. */
+function SourceBox({ route }: { route: Route }) {
+  return route === 'iconnecto' ? (
+    <span className="wa-src wa-src--ic" title="iConnecto chat"><Icon name="ic" /></span>
+  ) : (
+    <span className="wa-src wa-src--icell" title="iCell chat">iC</span>
+  )
+}
+
+export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId: string; icId: string | null; route: Route; person: Person; onBack: () => void; onCall: (p: Person) => void }) {
   const selfId = route === 'iconnecto' ? icId ?? myId : myId
   const [msgs, setMsgs] = useState<ChatMessage[] | null>(null)
   const [text, setText] = useState('')
@@ -117,6 +177,20 @@ function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId: strin
   const [error, setError] = useState<string | null>(null)
   const [blocked, setBlocked] = useState(false)
   const endRef = useRef<HTMLDivElement | null>(null)
+  const [presence, setPresence] = useState<Presence | undefined>()
+
+  // Online / last seen of this person (iCell people only; what they allow me to see).
+  useEffect(() => {
+    if (route !== 'icell') return
+    let off = false
+    const load = () => void getPresence([person.id]).then((m) => !off && setPresence(m.get(person.id)))
+    load()
+    const t = window.setInterval(load, 30_000)
+    return () => {
+      off = true
+      window.clearInterval(t)
+    }
+  }, [route, person.id])
 
   const api = useMemo<ThreadApi | null>(
     () => (route === 'iconnecto' ? iconnectoThread(person.id) : icellThread(myId, person.id)),
@@ -188,7 +262,7 @@ function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId: strin
         <Face person={person} />
         <span className="row__text">
           <strong>{personName(person)}</strong>
-          <span className="muted">@{person.username}{route === 'iconnecto' ? ' · iConnecto' : ''}</span>
+          <span className={presence?.online ? 'ws__online' : 'muted'}>{(route === 'icell' ? presenceText(presence) : null) ?? `@${person.username}${route === 'iconnecto' ? ' · iConnecto' : ''}`}</span>
         </span>
         {route === 'icell' ? <button type="button" className="btn btn--small btn--primary" onClick={() => onCall(person)}>Call</button> : null}
       </div>

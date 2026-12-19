@@ -8,9 +8,10 @@ import type { IcLink } from '@/lib/iconnecto'
 import { removeProfilePhoto, setProfilePhoto } from '@/services/avatar'
 import { useBackLayer } from '@/lib/backstack'
 import { CallAlerts } from './CallAlerts'
+import { PrivacySettingsPage } from './PrivacySettings'
 import { IconnectoLinkCard } from './IconnectoLink'
 
-type Sub = 'iconnecto' | 'account' | 'notifications' | 'name' | null
+type Sub = 'iconnecto' | 'account' | 'notifications' | 'name' | 'privacy' | 'policy' | null
 
 /** WhatsApp-style settings: profile on top, then rows. Only rows that really work are shown. */
 export function Settings({
@@ -88,7 +89,7 @@ export function Settings({
     }
   }
 
-  const title = sub === 'iconnecto' ? 'Linked iConnecto' : sub === 'account' ? 'Account' : sub === 'notifications' ? 'Notifications' : sub === 'name' ? 'Edit name' : 'Settings'
+  const title = sub === 'iconnecto' ? 'Linked iConnecto' : sub === 'account' ? 'Account' : sub === 'notifications' ? 'Notifications' : sub === 'privacy' ? 'Privacy' : sub === 'policy' ? 'Privacy policy' : sub === 'name' ? 'Edit name' : 'Settings'
 
   return (
     <div className="ws">
@@ -121,6 +122,12 @@ export function Settings({
               </button>
             </li>
             <li>
+              <button type="button" className="ws__row" onClick={() => setSub('privacy')}>
+                <Icon name="lock" />
+                <span><strong>Privacy</strong><small>Last seen, online status, message requests</small></span>
+              </button>
+            </li>
+            <li>
               <button type="button" className="ws__row" onClick={() => setSub('account')}>
                 <Icon name="key" />
                 <span><strong>Account</strong><small>Email, sign out</small></span>
@@ -149,6 +156,8 @@ export function Settings({
       ) : null}
 
       {sub === 'notifications' ? <CallAlerts /> : null}
+      {sub === 'privacy' ? <PrivacySettingsPage userId={session.user.id} onOpenPolicy={() => setSub('policy')} /> : null}
+      {sub === 'policy' ? <iframe className="policy" title="Privacy policy" src="privacy.html" /> : null}
 
       {sub === 'name' ? (
         <form className="card" onSubmit={(e) => void saveName(e)}>

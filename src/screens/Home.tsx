@@ -6,7 +6,11 @@ import { createCall, setCallStatus } from '@/services/calls'
 import type { Person } from '@/services/contacts'
 import { ActiveCall } from './ActiveCall'
 import { Calls } from './Calls'
-import { Chats } from './Chats'
+import { Chats, ThreadView } from './Chats'
+import { Requests } from './Requests'
+import { startHeartbeat } from '@/services/presence'
+import { listRequests } from '@/services/requests'
+import { subscribeAnyMessage, type Route } from '@/services/messages'
 import { Contacts } from './Contacts'
 import { Icon } from '@/components/Icon'
 import { useIcLink } from '@/lib/iconnecto'
@@ -39,8 +43,9 @@ export function Home({ session }: { session: Session }) {
   const [notice, setNotice] = useState<string | null>(null)
   const [pushedCallId, setPushedCallId] = useState<string | null>(null)
   const myId = session.user.id
-  const [chatWith, setChatWith] = useState<Person | null>(null)
-  const [chatKind, setChatKind] = useState<'icell' | 'iconnecto'>('icell')
+  const [chatWith, setChatWith] = useState<{ person: Person; route: Route } | null>(null)
+  const [requestsOpen, setRequestsOpen] = useState(false)
+  const [requestCount, setRequestCount] = useState(0)
   const [groupsImmersive, setGroupsImmersive] = useState(false)
   const [unreadGroups, setUnreadGroups] = useState(0)
   const [unreadIcell, setUnreadIcell] = useState(0)
@@ -55,7 +60,20 @@ export function Home({ session }: { session: Session }) {
   useBackLayer(tab !== 'chats', () => setTab('chats'))
   useBackLayer(chatWith !== null, () => setChatWith(null))
   useBackLayer(picking, () => setPicking(false))
+  useBackLayer(requestsOpen, () => setRequestsOpen(false))
   useBackLayer(menu, () => setMenu(false))
+  // "I am online" signal (Last seen / Online status), once a minute while the app is open.
+  useEffect(() => startHeartbeat(), [myId])
+
+  // Message requests: how many people are waiting.
+  const loadRequests = useCallback(() => {
+    void listRequests().then((r) => setRequestCount(r.length)).catch(() => undefined)
+  }, [])
+  useEffect(() => {
+    loadRequests()
+    return subscribeAnyMessage(myId, false, loadRequests)
+  }, [myId, loadRequests])
+
   useEffect(() => {
     if (link.ready && !linked && tab === 'iconnecto') setTab('settings')
   }, [link.ready, linked, tab])
@@ -114,16 +132,17 @@ export function Home({ session }: { session: Session }) {
   function openChatWith(p: Person) {
     setNotice(null)
     setPicking(false)
-    setChatKind('icell')
-    setChatWith(p)
+    setRequestsOpen(false)
+    setChatWith({ person: p, route: 'icell' })
     setTab('chats')
   }
 
-  const showBar = chatWith === null && !picking && (tab === 'chats' || tab === 'iconnecto')
+  const showBar = chatWith === null && !picking && !requestsOpen && (tab === 'chats' || tab === 'iconnecto')
+  const chrome = chatWith === null && !picking && !requestsOpen && !groupsImmersive
 
   return (
     <div className="shell">
-      {chatWith === null && !picking && !groupsImmersive && tab !== 'settings' ? (
+      {chrome && tab !== 'settings' ? (
         <header className="top">
           <strong className="top__brand">iCell</strong>
           <button type="button" className="icon" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>⋮</button>
@@ -149,38 +168,49 @@ export function Home({ session }: { session: Session }) {
               <strong>New chat</strong>
             </div>
             {tab === 'iconnecto' && link.userId ? (
-              <IcPicker icId={link.userId} onPick={(p) => { setPicking(false); setChatKind('iconnecto'); setChatWith(p) }} />
+              <IcPicker icId={link.userId} onPick={(p) => { setPicking(false); setChatWith({ person: p, route: 'iconnecto' }) }} />
             ) : (
             <Contacts onCall={(p) => void startCall(p)} onMessage={(p) => openChatWith(p)} />
             )}
           </div>
         ) : null}
+        {chatWith ? (
+          <ThreadView
+            myId={myId}
+            icId={link.userId}
+            route={chatWith.route}
+            person={chatWith.person}
+            onBack={() => { setChatWith(null); loadRequests() }}
+            onCall={(p) => void startCall(p)}
+          />
+        ) : null}
+        {requestsOpen && !chatWith ? (
+          <Requests onBack={() => setRequestsOpen(false)} onOpen={(p) => openChatWith(p)} onChanged={loadRequests} />
+        ) : null}
         {/* The chat lists stay mounted (just hidden), so switching tabs is instant instead of loading again. */}
-        <div style={{ display: !picking && tab === 'chats' ? 'block' : 'none', height: '100%' }}>
+        <div style={{ display: !picking && !chatWith && !requestsOpen && tab === 'chats' ? 'block' : 'none', height: '100%' }}>
           <Chats
             myId={myId}
             icId={link.userId}
-            kind="icell"
-            open={chatKind === 'icell' ? chatWith : null}
-            onOpenChange={(p) => { if (p) setChatKind('icell'); setChatWith(p) }}
-            onCall={(p) => void startCall(p)}
+            kind="all"
+            onOpen={(p, route) => setChatWith({ person: p, route })}
             onUnread={setUnreadIcell}
+            requestCount={requestCount}
+            onOpenRequests={() => setRequestsOpen(true)}
           />
         </div>
         {linked ? (
-          <div style={{ display: !picking && tab === 'iconnecto' ? 'block' : 'none', height: '100%' }}>
+          <div style={{ display: !picking && !chatWith && !requestsOpen && tab === 'iconnecto' ? 'block' : 'none', height: '100%' }}>
             <Chats
               myId={myId}
               icId={link.userId}
               kind="iconnecto"
-              open={chatKind === 'iconnecto' ? chatWith : null}
-              onOpenChange={(p) => { if (p) setChatKind('iconnecto'); setChatWith(p) }}
-              onCall={(p) => void startCall(p)}
+              onOpen={(p, route) => setChatWith({ person: p, route })}
               onUnread={setUnreadIconnecto}
             />
           </div>
         ) : null}
-        <div style={{ display: !picking && tab === 'groups' ? 'block' : 'none', height: '100%' }}>
+        <div style={{ display: !picking && !chatWith && !requestsOpen && tab === 'groups' ? 'block' : 'none', height: '100%' }}>
           <Groups myId={myId} onImmersive={setGroupsImmersive} onUnread={setUnreadGroups} />
         </div>
         {!picking && tab === 'calls' ? <Calls myId={myId} onCall={(p) => void startCall(p)} version={callsVersion} /> : null}
@@ -205,7 +235,7 @@ export function Home({ session }: { session: Session }) {
         </button>
       ) : null}
 
-      {chatWith === null && !picking && !groupsImmersive && tab !== 'settings' ? (
+      {chrome && tab !== 'settings' ? (
         <nav className="tabs" aria-label="Main" style={{ gridTemplateColumns: `repeat(${TABS.length}, 1fr)` }}>
           {TABS.map((t) => {
             const n = t.id === 'chats' ? unreadIcell : t.id === 'iconnecto' ? unreadIconnecto : t.id === 'groups' ? unreadGroups : 0
