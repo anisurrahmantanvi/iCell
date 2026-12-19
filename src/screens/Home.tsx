@@ -176,7 +176,7 @@ export function Home({ session }: { session: Session }) {
             {tab === 'iconnecto' && link.userId ? (
               <IcPicker icId={link.userId} onPick={(p) => { setPicking(false); setChatWith({ person: p, route: 'iconnecto' }) }} />
             ) : (
-            <Contacts onCall={(p, v) => void startCall(p, v)} onMessage={(p) => openChatWith(p)} />
+            <Contacts onCall={(p) => void startCall(p)} onMessage={(p) => openChatWith(p)} />
             )}
           </div>
         ) : null}
@@ -219,7 +219,7 @@ export function Home({ session }: { session: Session }) {
         <div style={{ display: !picking && !chatWith && !requestsOpen && tab === 'groups' ? 'block' : 'none', height: '100%' }}>
           <Groups myId={myId} onImmersive={setGroupsImmersive} onUnread={setUnreadGroups} />
         </div>
-        {!picking && tab === 'calls' ? <Calls myId={myId} onCall={(p, v) => void startCall(p, v)} version={callsVersion} /> : null}
+        {!picking && tab === 'calls' ? <Calls myId={myId} onCall={(p) => void startCall(p)} version={callsVersion} /> : null}
         {!picking && tab === 'settings' ? (
           <Settings
             session={session}
