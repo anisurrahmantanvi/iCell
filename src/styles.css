@@ -242,3 +242,5 @@ button, input { font: inherit; color: inherit; }
 .att__file { color:inherit; text-decoration:underline; }
 .thread__top .icon { width:44px; height:44px; display:grid; place-items:center; }
 .thread__top .icon svg { width:24px; height:24px; }
+/* Full-screen views hide the main bar, so keep their own headers below the phone status bar. */
+.thread__top, .wa-pick__top, .ws__bar { padding-top: calc(var(--sat) + 6px); }
