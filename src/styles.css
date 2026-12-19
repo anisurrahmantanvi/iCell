@@ -230,3 +230,15 @@ button, input { font: inherit; color: inherit; }
 .sw--on i { transform:translateX(20px); }
 .wa-av { position:relative; }
 .wa-dot { position:absolute; right:0; top:0; width:13px; height:13px; border-radius:50%; background:#25d366; border:2px solid var(--bg, #fff); }
+
+.att { display:grid; gap:4px; }
+.att__note { font-size:14px; opacity:.85; }
+.att__img { border:0; padding:0; background:none; border-radius:12px; overflow:hidden; display:block; }
+.att__img img { display:block; max-width:min(240px,60vw); max-height:300px; object-fit:cover; border-radius:12px; }
+.att__big { position:fixed; inset:0; z-index:50; background:rgba(0,0,0,.92); display:flex; align-items:center; justify-content:center; }
+.att__big img { max-width:100%; max-height:100%; object-fit:contain; }
+.att__audio { display:grid; gap:6px; }
+.att__audio audio { width:min(240px,60vw); height:36px; }
+.att__file { color:inherit; text-decoration:underline; }
+.thread__top .icon { width:44px; height:44px; display:grid; place-items:center; }
+.thread__top .icon svg { width:24px; height:24px; }

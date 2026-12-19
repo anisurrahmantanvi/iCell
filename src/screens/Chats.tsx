@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Face } from '@/components/Face'
+import { MessageBody } from '@/components/AttBubble'
+import { previewOf } from '@/lib/att'
 import { Icon } from '@/components/Icon'
 import { getIcPresence, getPresence, presenceText, type Presence } from '@/services/presence'
 import { searchMessages, type MessageHit } from '@/services/search'
@@ -145,7 +147,7 @@ export function Chats({
                   <span className={c.unread > 0 ? 'wa-row__time wa-row__time--new' : 'wa-row__time'}>{dayOrTime(c.lastAt)}</span>
                 </span>
                 <span className="wa-row__bottom">
-                  <span className="muted wa-row__preview">{c.lastFromMe ? 'You: ' : ''}{c.lastBody}</span>
+                  <span className="muted wa-row__preview">{c.lastFromMe ? 'You: ' : ''}{previewOf(c.lastBody)}</span>
                   {c.unread > 0 ? <span className="badge">{c.unread}</span> : null}
                 </span>
               </span>
@@ -166,7 +168,7 @@ export function Chats({
                       <strong>{personName(h.person)}</strong>
                       <span className="wa-row__time">{dayOrTime(h.created_at)}</span>
                     </span>
-                    <span className="wa-row__bottom"><span className="muted wa-row__preview">{h.fromMe ? 'You: ' : ''}{h.body}</span></span>
+                    <span className="wa-row__bottom"><span className="muted wa-row__preview">{h.fromMe ? 'You: ' : ''}{previewOf(h.body)}</span></span>
                   </span>
                 </button>
               </li>
@@ -276,7 +278,7 @@ export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId
   return (
     <div className="thread">
       <div className="thread__top">
-        <button type="button" className="icon" aria-label="Back to chats" onClick={onBack}>←</button>
+        <button type="button" className="icon" aria-label="Back to chats" onClick={onBack}><Icon name="back" /></button>
         <Face person={person} />
         <span className="row__text">
           <strong>{personName(person)}</strong>
@@ -290,7 +292,7 @@ export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId
         {blocked ? <p role="alert" className="notice">Messaging this person is not available.</p> : null}
         {(msgs ?? []).map((m) => (
           <div key={m.id} className={m.sender_id === selfId ? 'bubble bubble--me' : 'bubble'}>
-            <span>{m.body}</span>
+            <MessageBody content={m.body} iconnecto={route === 'iconnecto'} />
             <small>{timeOf(m.created_at)}</small>
           </div>
         ))}
