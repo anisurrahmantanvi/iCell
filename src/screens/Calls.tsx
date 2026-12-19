@@ -7,6 +7,11 @@ import { personName, type Person } from '@/services/contacts'
 const PERSON_COLS = 'id, username, display_name, avatar_url, badge'
 
 function label(e: CallLogEntry): { text: string; bad: boolean } {
+  const r = label0(e)
+  return e.kind === 'video' ? { ...r, text: `📹 ${r.text}` } : r
+}
+
+function label0(e: CallLogEntry): { text: string; bad: boolean } {
   if (e.status === 'accepted' || e.status === 'ended') {
     const secs = e.started_at && e.ended_at ? Math.max(0, Math.round((new Date(e.ended_at).getTime() - new Date(e.started_at).getTime()) / 1000)) : 0
     return { text: `${e.outgoing ? 'Outgoing' : 'Incoming'}${secs ? ` · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : ''}`, bad: false }

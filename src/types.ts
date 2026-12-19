@@ -5,6 +5,7 @@ export interface CallSession {
   caller_id: string
   callee_id: string
   status: CallStatus
+  kind?: 'voice' | 'video'
   created_at: string
   started_at: string | null
   ended_at: string | null

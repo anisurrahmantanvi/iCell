@@ -89,7 +89,7 @@ export function IncomingCall({
       <div className="call__who">
         <Face person={incoming.caller} size="large" />
         <h1>{name}</h1>
-        <p className="call__status">Incoming voice call…</p>
+        <p className="call__status">{incoming.call.kind === 'video' ? 'Incoming video call…' : 'Incoming voice call…'}</p>
       </div>
       <div className="call__actions">
         <button

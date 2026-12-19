@@ -193,7 +193,7 @@ function SourceBox({ route }: { route: Route }) {
   return route === 'iconnecto' ? <span className="wa-src wa-src--ic" title="iConnecto chat"><Icon name="ic" /></span> : null
 }
 
-export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId: string; icId: string | null; route: Route; person: Person; onBack: () => void; onCall: (p: Person) => void }) {
+export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId: string; icId: string | null; route: Route; person: Person; onBack: () => void; onCall: (p: Person, video?: boolean) => void }) {
   const selfId = route === 'iconnecto' ? icId ?? myId : myId
   const [msgs, setMsgs] = useState<ChatMessage[] | null>(null)
   const [text, setText] = useState('')
@@ -366,7 +366,12 @@ export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId
             <span className={presence?.online ? 'ws__online' : 'muted'}>{presenceText(presence) ?? `@${person.username}${route === 'iconnecto' ? ' · iConnecto' : ''}`}</span>
           </span>
         </button>
-        {route === 'icell' ? <button type="button" className="btn btn--small btn--primary" onClick={() => onCall(person)}>Call</button> : null}
+        {route === 'icell' && !iBlock ? (
+          <>
+            <button type="button" className="btn btn--small" aria-label="Video call" onClick={() => onCall(person, true)}>📹</button>
+            <button type="button" className="btn btn--small btn--primary" onClick={() => onCall(person)}>Call</button>
+          </>
+        ) : null}
       </div>
       <div className="thread__msgs">
         {msgs === null ? <p className="muted">Loading…</p> : null}

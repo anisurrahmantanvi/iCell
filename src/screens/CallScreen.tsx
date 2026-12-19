@@ -14,6 +14,17 @@ function RemoteAudio({ stream }: { stream: MediaStream | null }) {
   return <audio ref={ref} autoPlay />
 }
 
+function VideoEl({ stream, muted, className }: { stream: MediaStream | null; muted?: boolean; className: string }) {
+  const ref = useRef<HTMLVideoElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.srcObject = stream
+    if (stream) void el.play().catch(() => undefined)
+  }, [stream])
+  return <video ref={ref} className={className} autoPlay playsInline muted={muted} />
+}
+
 function duration(total: number): string {
   const m = Math.floor(total / 60)
   const s = total % 60
@@ -23,7 +34,7 @@ function duration(total: number): string {
 function statusLabel(api: CallApi): string {
   switch (api.phase) {
     case 'loading': return 'Loading…'
-    case 'starting': return 'Allow microphone access…'
+    case 'starting': return api.isVideo ? 'Allow camera and microphone…' : 'Allow microphone access…'
     case 'ringing': return 'Ringing…'
     case 'connecting': return 'Connecting…'
     case 'connected': return duration(api.seconds)
@@ -49,8 +60,9 @@ export function CallScreen({ api, onClose }: { api: CallApi; onClose: () => void
   }, [phase])
 
   return (
-    <div className="call" role="region" aria-label={`Call with ${name}`}>
-      <RemoteAudio stream={api.remoteStream} />
+    <div className={api.isVideo ? 'call call--video' : 'call'} role="region" aria-label={`Call with ${name}`}>
+      {api.isVideo ? <VideoEl stream={api.remoteStream} className="call__remote" /> : <RemoteAudio stream={api.remoteStream} />}
+      {api.isVideo && api.localStream ? <VideoEl stream={api.localStream} muted className={api.cameraOff ? 'call__local call__local--off' : 'call__local'} /> : null}
 
       <div className="call__who">
         <Face person={api.peer} size="large" />
@@ -73,6 +85,14 @@ export function CallScreen({ api, onClose }: { api: CallApi; onClose: () => void
             <button type="button" className="round" aria-pressed={api.muted} disabled={phase === 'starting'} onClick={api.toggleMute}>
               {api.muted ? 'Unmute' : 'Mute'}
             </button>
+            {api.isVideo ? (
+              <>
+                <button type="button" className="round" aria-pressed={api.cameraOff} disabled={phase === 'starting'} onClick={api.toggleCamera}>
+                  {api.cameraOff ? 'Camera on' : 'Camera off'}
+                </button>
+                <button type="button" className="round" disabled={phase === 'starting'} onClick={api.flipCamera}>Flip</button>
+              </>
+            ) : null}
             <button type="button" className="round round--end" onClick={() => void api.hangUp()}>
               {phase === 'ringing' && api.isCaller ? 'Cancel' : 'End'}
             </button>

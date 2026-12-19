@@ -122,10 +122,10 @@ export function Home({ session }: { session: Session }) {
     return () => window.removeEventListener('icell-call', read)
   }, [])
 
-  const startCall = useCallback(async (person: Person) => {
+  const startCall = useCallback(async (person: Person, video = false) => {
     setNotice(null)
     try {
-      const call = await createCall(person.id)
+      const call = await createCall(person.id, video ? 'video' : 'voice')
       if (call.status === 'request') setNotice('They do not have you in their contacts yet, so the call did not ring. They got a call request and can accept it.')
       else setActiveCall(call.id)
     } catch (e) {
@@ -176,7 +176,7 @@ export function Home({ session }: { session: Session }) {
             {tab === 'iconnecto' && link.userId ? (
               <IcPicker icId={link.userId} onPick={(p) => { setPicking(false); setChatWith({ person: p, route: 'iconnecto' }) }} />
             ) : (
-            <Contacts onCall={(p) => void startCall(p)} onMessage={(p) => openChatWith(p)} />
+            <Contacts onCall={(p, v) => void startCall(p, v)} onMessage={(p) => openChatWith(p)} />
             )}
           </div>
         ) : null}
@@ -187,7 +187,7 @@ export function Home({ session }: { session: Session }) {
             route={chatWith.route}
             person={chatWith.person}
             onBack={() => { setChatWith(null); loadRequests() }}
-            onCall={(p) => void startCall(p)}
+            onCall={(p, v) => void startCall(p, v)}
           />
         ) : null}
         {requestsOpen && !chatWith ? (
@@ -219,7 +219,7 @@ export function Home({ session }: { session: Session }) {
         <div style={{ display: !picking && !chatWith && !requestsOpen && tab === 'groups' ? 'block' : 'none', height: '100%' }}>
           <Groups myId={myId} onImmersive={setGroupsImmersive} onUnread={setUnreadGroups} />
         </div>
-        {!picking && tab === 'calls' ? <Calls myId={myId} onCall={(p) => void startCall(p)} version={callsVersion} /> : null}
+        {!picking && tab === 'calls' ? <Calls myId={myId} onCall={(p, v) => void startCall(p, v)} version={callsVersion} /> : null}
         {!picking && tab === 'settings' ? (
           <Settings
             session={session}

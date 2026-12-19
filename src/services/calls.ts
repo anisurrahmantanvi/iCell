@@ -1,7 +1,7 @@
 import { channelName, supabase } from '@/lib/supabase'
 import type { CallSession, CallStatus } from '@/types'
 
-const CALL_COLS = 'id, caller_id, callee_id, status, created_at, started_at, ended_at'
+const CALL_COLS = 'id, caller_id, callee_id, status, kind, created_at, started_at, ended_at'
 
 export type SignalKind = 'offer' | 'answer' | 'ice' | 'hangup'
 export interface CallSignal {
@@ -13,8 +13,8 @@ export interface CallSignal {
   created_at: string
 }
 
-export async function createCall(calleeId: string): Promise<CallSession> {
-  const { data, error } = await supabase.from('calls').insert({ callee_id: calleeId }).select(CALL_COLS).single()
+export async function createCall(calleeId: string, kind: 'voice' | 'video' = 'voice'): Promise<CallSession> {
+  const { data, error } = await supabase.from('calls').insert({ callee_id: calleeId, kind }).select(CALL_COLS).single()
   if (error) throw new Error(error.message)
   return data as CallSession
 }
@@ -85,6 +85,7 @@ export interface CallLogEntry {
   otherId: string
   outgoing: boolean
   status: CallStatus
+  kind: 'voice' | 'video'
   created_at: string
   started_at: string | null
   ended_at: string | null
@@ -99,6 +100,7 @@ export async function listCallLog(myId: string): Promise<CallLogEntry[]> {
     otherId: c.caller_id === myId ? c.callee_id : c.caller_id,
     outgoing: c.caller_id === myId,
     status: c.status,
+    kind: c.kind ?? 'voice',
     created_at: c.created_at,
     started_at: c.started_at,
     ended_at: c.ended_at,

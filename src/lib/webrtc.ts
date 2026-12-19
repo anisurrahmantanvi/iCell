@@ -4,6 +4,8 @@ export type MediaError = 'permission-denied' | 'no-device' | 'unsupported' | 'un
 export interface EngineHandlers {
   onRemoteStream: (s: MediaStream) => void
   onState: (s: EngineState) => void
+  /** Video calls: my own camera picture (for the small preview). */
+  onLocalStream?: (s: MediaStream) => void
   /** Called for each locally generated signal; the caller sends it over Supabase. */
   onSignal: (kind: 'offer' | 'answer' | 'ice', payload: Record<string, unknown>) => void
 }
@@ -29,12 +31,15 @@ export class CallEngine {
 
   constructor(private readonly iceServers: RTCIceServer[], private readonly h: EngineHandlers) {}
 
-  async start(role: 'caller' | 'callee'): Promise<void> {
+  private facing: 'user' | 'environment' = 'user'
+
+  async start(role: 'caller' | 'callee', video = false): Promise<void> {
     if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === 'undefined') {
       throw Object.assign(new Error('Calling is not supported here.'), { name: 'NotSupported' })
     }
     this.h.onState('getting-media')
-    this.local = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: false })
+    this.local = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: video ? { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } : false })
+    if (video) this.h.onLocalStream?.(this.local)
     if (this.closed) {
       this.local.getTracks().forEach((t) => t.stop())
       return
@@ -98,6 +103,29 @@ export class CallEngine {
     if (!pc) return
     const queued = this.pendingIce.splice(0)
     for (const c of queued) await pc.addIceCandidate(c).catch(() => undefined)
+  }
+
+  setCameraOff(off: boolean): void {
+    this.local?.getVideoTracks().forEach((t) => (t.enabled = !off))
+  }
+
+  /** Switch between front and back camera while keeping the call running. */
+  async flipCamera(): Promise<void> {
+    const pc = this.pc
+    if (!pc || !this.local) return
+    const next = this.facing === 'user' ? 'environment' : 'user'
+    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: next }, audio: false })
+    const track = s.getVideoTracks()[0]
+    if (!track) return
+    const sender = pc.getSenders().find((x) => x.track?.kind === 'video')
+    if (sender) await sender.replaceTrack(track)
+    this.local.getVideoTracks().forEach((t) => {
+      t.stop()
+      this.local?.removeTrack(t)
+    })
+    this.local.addTrack(track)
+    this.facing = next
+    this.h.onLocalStream?.(new MediaStream(this.local.getTracks()))
   }
 
   setMuted(muted: boolean): void {

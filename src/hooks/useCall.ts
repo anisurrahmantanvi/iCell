@@ -27,6 +27,11 @@ export interface CallApi {
   problem: CallProblem | null
   endReason: string | null
   remoteStream: MediaStream | null
+  localStream: MediaStream | null
+  isVideo: boolean
+  cameraOff: boolean
+  toggleCamera: () => void
+  flipCamera: () => void
   hangUp: () => Promise<void>
   toggleMute: () => void
 }
@@ -48,8 +53,8 @@ const REASON: Partial<Record<CallStatus, string>> = {
 }
 
 const MEDIA_MESSAGES: Record<MediaError, string> = {
-  'permission-denied': 'Microphone access is blocked. Allow it in the app’s permissions, then call again.',
-  'no-device': 'No microphone was found on this device.',
+  'permission-denied': 'Microphone or camera access is blocked. Allow it in the app’s permissions, then call again.',
+  'no-device': 'No microphone or camera was found on this device.',
   unsupported: 'Calling isn’t supported here.',
   unknown: 'The microphone couldn’t be started.',
 }
@@ -71,6 +76,8 @@ export function useCall({ callId, myId }: Options): CallApi {
   const [problem, setProblem] = useState<CallProblem | null>(null)
   const [endReason, setEndReason] = useState<string | null>(null)
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null)
+  const [localStream, setLocalStream] = useState<MediaStream | null>(null)
+  const [cameraOff, setCameraOff] = useState(false)
 
   const engine = useRef<CallEngine | null>(null)
   const callRef = useRef<CallSession | null>(null)
@@ -99,6 +106,7 @@ export function useCall({ callId, myId }: Options): CallApi {
     engine.current = null
     eng?.close()
     setRemoteStream(null)
+    setLocalStream(null)
   }, [])
 
   /** Normal end: shows the reason on the "ended" screen. */
@@ -158,6 +166,7 @@ export function useCall({ callId, myId }: Options): CallApi {
       if (finished.current) return
       const eng = new CallEngine(ice, {
         onRemoteStream: (s) => setRemoteStream(new MediaStream(s.getTracks())),
+        onLocalStream: (s) => setLocalStream(s),
         onSignal: (kind, payload) => {
           void sendSignal(session.id, kind, payload).catch(() => undefined)
         },
@@ -177,7 +186,7 @@ export function useCall({ callId, myId }: Options): CallApi {
       engine.current = eng
 
       try {
-        await eng.start(role)
+        await eng.start(role, session.kind === 'video')
       } catch (e) {
         if (engine.current !== eng) return // superseded (screen closed)
         const kind: MediaError = (e as { name?: string } | null)?.name === 'NotSupported' ? 'unsupported' : classifyMediaError(e)
@@ -349,6 +358,16 @@ export function useCall({ callId, myId }: Options): CallApi {
     setMuted(next)
   }, [])
 
+  const toggleCamera = useCallback(() => {
+    setCameraOff((off) => {
+      engine.current?.setCameraOff(!off)
+      return !off
+    })
+  }, [])
+  const flipCamera = useCallback(() => {
+    void engine.current?.flipCamera().catch(() => undefined)
+  }, [])
+
   return {
     phase,
     call,
@@ -359,6 +378,11 @@ export function useCall({ callId, myId }: Options): CallApi {
     problem,
     endReason,
     remoteStream,
+    localStream,
+    isVideo: call?.kind === 'video',
+    cameraOff,
+    toggleCamera,
+    flipCamera,
     hangUp,
     toggleMute,
   }

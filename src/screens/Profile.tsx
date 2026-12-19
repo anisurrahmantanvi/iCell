@@ -6,7 +6,7 @@ import { blockPerson, iBlocked, unblockPerson } from '@/services/blocks'
 import { addContact, listContacts, personName, removeContact, type Person } from '@/services/contacts'
 
 /** Someone's profile, opened from the chat header: photo, name, how to reach them, and whether they are in my contacts. */
-export function Profile({ person, route, onBack, onCall }: { person: Person; route: 'icell' | 'iconnecto'; onBack: () => void; onCall: (p: Person) => void }) {
+export function Profile({ person, route, onBack, onCall }: { person: Person; route: 'icell' | 'iconnecto'; onBack: () => void; onCall: (p: Person, video?: boolean) => void }) {
   const [inContacts, setInContacts] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
   const [blockedByMe, setBlockedByMe] = useState<boolean | null>(null)
@@ -76,6 +76,7 @@ export function Profile({ person, route, onBack, onCall }: { person: Person; rou
       <div className="prof__btns">
         <button type="button" className="btn btn--primary" onClick={onBack}>Message</button>
         {route === 'icell' ? <button type="button" className="btn" onClick={() => { onBack(); onCall(person) }}>Call</button> : null}
+        {route === 'icell' ? <button type="button" className="btn" onClick={() => { onBack(); onCall(person, true) }}>Video</button> : null}
       </div>
       {route === 'icell' && inContacts !== null ? (
         <div className="card">
