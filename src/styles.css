@@ -196,3 +196,9 @@ button, input { font: inherit; color: inherit; }
 .gx__card strong { display: block; font-size: 16px; }
 .gx__card small { color: var(--muted); }
 .gx__cta { width: 100%; max-width: 360px; min-height: 52px; border-radius: 16px; }
+
+/* chat: messages sit at the bottom, the message box stays pinned under them */
+.thread { min-height: 0; }
+.thread__msgs { min-height: 0; }
+.thread__msgs > :first-child { margin-top: auto; }
+.thread__form { padding-bottom: calc(var(--sab) + 2px); }

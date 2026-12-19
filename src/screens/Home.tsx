@@ -156,7 +156,7 @@ export function Home({ session }: { session: Session }) {
           </div>
         ) : null}
         {/* The chat lists stay mounted (just hidden), so switching tabs is instant instead of loading again. */}
-        <div style={{ display: !picking && tab === 'chats' ? 'block' : 'none' }}>
+        <div style={{ display: !picking && tab === 'chats' ? 'block' : 'none', height: '100%' }}>
           <Chats
             myId={myId}
             icId={link.userId}
@@ -168,7 +168,7 @@ export function Home({ session }: { session: Session }) {
           />
         </div>
         {linked ? (
-          <div style={{ display: !picking && tab === 'iconnecto' ? 'block' : 'none' }}>
+          <div style={{ display: !picking && tab === 'iconnecto' ? 'block' : 'none', height: '100%' }}>
             <Chats
               myId={myId}
               icId={link.userId}
@@ -180,7 +180,7 @@ export function Home({ session }: { session: Session }) {
             />
           </div>
         ) : null}
-        <div style={{ display: !picking && tab === 'groups' ? 'block' : 'none' }}>
+        <div style={{ display: !picking && tab === 'groups' ? 'block' : 'none', height: '100%' }}>
           <Groups myId={myId} onImmersive={setGroupsImmersive} onUnread={setUnreadGroups} />
         </div>
         {!picking && tab === 'calls' ? <Calls myId={myId} onCall={(p) => void startCall(p)} version={callsVersion} /> : null}
