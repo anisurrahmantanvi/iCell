@@ -156,7 +156,7 @@ export function iconnectoThread(otherId: string): Thread {
     },
     async send(body) {
       const id = await chat()
-      const { data, error } = await ic.from('messages').insert({ chat_id: id, content: body.trim() }).select('id, sender_id, content, created_at').single()
+      const { data, error } = await ic.from('messages').insert({ chat_id: id, content: body.trim(), via: 'icell' }).select('id, sender_id, content, created_at').single()
       if (error) throw new Error(error.message)
       const r = data as { id: string; sender_id: string; content: string; created_at: string }
       return { id: r.id, sender_id: r.sender_id, body: r.content, created_at: r.created_at }
