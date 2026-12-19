@@ -62,7 +62,8 @@ export function MessageBody({ content, iconnecto }: { content: string; iconnecto
   if (att.k === 'image' || att.k === 'file' || att.k === 'audio' || att.k === 'voice') body = iconnecto ? <Media att={att} /> : <span className="att__note">Attachment</span>
   else if (att.k === 'loc') body = <a className="att__file" href={`https://www.openstreetmap.org/?mlat=${att.lat}&mlon=${att.lng}#map=16/${att.lat}/${att.lng}`} target="_blank" rel="noreferrer">📍 Location</a>
   else if (att.k === 'contact') body = <span>👤 Contact: {att.dn ?? ''} @{att.u}</span>
-  else body = <span>📅 {att.t}{att.w ? ` · ${att.w}` : ''} · {new Date(att.at).toLocaleString()}</span>
+  else if (att.k === 'event') body = <span>📅 {att.t}{att.w ? ` · ${att.w}` : ''} · {new Date(att.at).toLocaleString()}</span>
+  else body = null
   return (
     <span className="att">
       {body}
