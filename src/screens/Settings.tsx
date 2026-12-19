@@ -6,6 +6,7 @@ import { disablePushForThisPhone } from '@/lib/push'
 import { errorMessage, supabase } from '@/lib/supabase'
 import type { IcLink } from '@/lib/iconnecto'
 import { removeProfilePhoto, setProfilePhoto } from '@/services/avatar'
+import { useBackLayer } from '@/lib/backstack'
 import { CallAlerts } from './CallAlerts'
 import { IconnectoLinkCard } from './IconnectoLink'
 
@@ -21,6 +22,7 @@ export function Settings({
   onBack,
   onNameSaved,
   onAvatarChanged,
+  onOpenIconnecto,
 }: {
   session: Session
   username: string | null
@@ -30,11 +32,13 @@ export function Settings({
   onBack: () => void
   onNameSaved: (name: string) => void
   onAvatarChanged: (url: string | null) => void
+  onOpenIconnecto: () => void
 }) {
   const fileRef = useRef<HTMLInputElement | null>(null)
   const [photoBusy, setPhotoBusy] = useState(false)
   const [photoError, setPhotoError] = useState<string | null>(null)
   const [sub, setSub] = useState<Sub>(null)
+  useBackLayer(sub !== null, () => setSub(null))
   const [name, setName] = useState(displayName ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -132,7 +136,7 @@ export function Settings({
         </>
       ) : null}
 
-      {sub === 'iconnecto' ? <IconnectoLinkCard linkedEmail={link.email} /> : null}
+      {sub === 'iconnecto' ? <IconnectoLinkCard linkedEmail={link.email} linkedUserId={link.userId} onOpen={onOpenIconnecto} /> : null}
 
       {sub === 'account' ? (
         <div className="settings">

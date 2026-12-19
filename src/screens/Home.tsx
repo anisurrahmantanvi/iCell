@@ -13,6 +13,7 @@ import { useIcLink } from '@/lib/iconnecto'
 import { IcPicker } from './IconnectoLink'
 import { Settings } from './Settings'
 import { Groups } from './Groups'
+import { useBackLayer } from '@/lib/backstack'
 import { IncomingCall } from './IncomingCall'
 
 type Tab = 'chats' | 'iconnecto' | 'groups' | 'calls' | 'settings'
@@ -50,6 +51,11 @@ export function Home({ session }: { session: Session }) {
   const linked = link.userId !== null
   const TABS = ALL_TABS.filter((t) => t.id !== 'settings' && (linked || t.id !== 'iconnecto'))
   const [menu, setMenu] = useState(false)
+  // Phone Back button: close the top-most thing first (menu, then an open chat / new-chat list, then go back to Chats).
+  useBackLayer(tab !== 'chats', () => setTab('chats'))
+  useBackLayer(chatWith !== null, () => setChatWith(null))
+  useBackLayer(picking, () => setPicking(false))
+  useBackLayer(menu, () => setMenu(false))
   useEffect(() => {
     if (link.ready && !linked && tab === 'iconnecto') setTab('settings')
   }, [link.ready, linked, tab])
@@ -187,6 +193,7 @@ export function Home({ session }: { session: Session }) {
             onAvatarChanged={(u) => setMe((m) => (m ? { ...m, avatar_url: u } : m))}
             link={link}
             onBack={() => setTab('chats')}
+            onOpenIconnecto={() => setTab('iconnecto')}
             onNameSaved={(n) => setMe((m) => (m ? { ...m, display_name: n } : m))}
           />
         ) : null}

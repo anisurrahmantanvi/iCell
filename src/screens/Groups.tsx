@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Face } from '@/components/Face'
 import { Icon } from '@/components/Icon'
+import { useBackLayer } from '@/lib/backstack'
 import { errorMessage } from '@/lib/supabase'
 import { listContacts, personName, type Contact, type Person } from '@/services/contacts'
 import {
@@ -34,6 +35,9 @@ export function Groups({ myId, onImmersive, onUnread }: { myId: string; onImmers
   const [error, setError] = useState<string | null>(null)
   const [sel, setSel] = useState<GroupRow | null>(null)
   const [creating, setCreating] = useState(false)
+  const [startName, setStartName] = useState('')
+  useBackLayer(sel !== null, () => setSel(null))
+  useBackLayer(creating, () => setCreating(false))
 
   const reload = useCallback(async () => {
     try {
@@ -58,6 +62,7 @@ export function Groups({ myId, onImmersive, onUnread }: { myId: string; onImmers
   if (creating) {
     return (
       <CreateGroup
+        initialName={startName}
         onBack={() => setCreating(false)}
         onCreated={async (id) => {
           setCreating(false)
@@ -75,7 +80,9 @@ export function Groups({ myId, onImmersive, onUnread }: { myId: string; onImmers
     <div className="wa-list">
       {error ? <p role="alert" className="notice">{error}</p> : null}
       {groups === null ? <p className="muted wa-pad">Loading…</p> : null}
-      {groups !== null && groups.length === 0 && !error ? <p className="muted wa-pad">No groups yet. Tap + to make one with people from your contacts.</p> : null}
+      {groups !== null && groups.length === 0 && !error ? (
+        <EmptyGroups onStart={(n) => { setStartName(n); setCreating(true) }} />
+      ) : null}
       <ul className="wa-rows">
         {(groups ?? []).map((g) => (
           <li key={g.id}>
@@ -95,17 +102,83 @@ export function Groups({ myId, onImmersive, onUnread }: { myId: string; onImmers
           </li>
         ))}
       </ul>
-      <button type="button" className="fab" aria-label="New group" onClick={() => setCreating(true)}>
+      <button type="button" className="fab" aria-label="New group" onClick={() => { setStartName(''); setCreating(true) }}>
         <Icon name="plus" />
       </button>
     </div>
   )
 }
 
-function CreateGroup({ onBack, onCreated }: { onBack: () => void; onCreated: (id: string) => void | Promise<void> }) {
+const IDEAS: Array<{ name: string; hint: string; emoji: string; tint: string }> = [
+  { name: 'Family', hint: 'Keep everyone at home in one place', emoji: '🏠', tint: 'rgba(255, 140, 120, .22)' },
+  { name: 'Close friends', hint: 'Plans, jokes and photos', emoji: '🎉', tint: 'rgba(120, 170, 255, .22)' },
+  { name: 'Study group', hint: 'Share notes and deadlines', emoji: '📚', tint: 'rgba(255, 205, 90, .25)' },
+  { name: 'Work team', hint: 'Quick updates without email', emoji: '💼', tint: 'rgba(61, 220, 151, .25)' },
+]
+
+/** Shown when there are no groups yet: a small community picture and a few ideas that start the "New group" screen with that name. */
+function EmptyGroups({ onStart }: { onStart: (name: string) => void }) {
+  return (
+    <div className="gx">
+      <svg className="gx__art" viewBox="0 0 320 200" role="img" aria-label="People gathered in a community">
+        <defs>
+          <linearGradient id="gxg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#3ddc97" stopOpacity=".35" />
+            <stop offset="1" stopColor="#12a66a" stopOpacity=".12" />
+          </linearGradient>
+        </defs>
+        <ellipse cx="160" cy="112" rx="150" ry="84" fill="url(#gxg)" />
+        <circle cx="52" cy="48" r="5" fill="#3ddc97" opacity=".6" />
+        <circle cx="272" cy="40" r="7" fill="#7fb2ff" opacity=".6" />
+        <circle cx="288" cy="150" r="4" fill="#ffcd5a" opacity=".8" />
+        <circle cx="36" cy="140" r="6" fill="#ff8c78" opacity=".6" />
+        <path d="M60 104 L128 76 M192 76 L262 108 M160 150 L98 118 M160 150 L224 118" stroke="#12a66a" strokeOpacity=".35" strokeWidth="2" strokeDasharray="4 5" fill="none" />
+        <g>
+          <circle cx="160" cy="62" r="26" fill="#12a66a" />
+          <circle cx="160" cy="54" r="9" fill="#fff" />
+          <path d="M143 78a17 15 0 0 1 34 0z" fill="#fff" />
+        </g>
+        <g>
+          <circle cx="68" cy="108" r="22" fill="#7fb2ff" />
+          <circle cx="68" cy="101" r="7.5" fill="#fff" />
+          <path d="M54 121a14 12 0 0 1 28 0z" fill="#fff" />
+        </g>
+        <g>
+          <circle cx="254" cy="112" r="22" fill="#ffcd5a" />
+          <circle cx="254" cy="105" r="7.5" fill="#fff" />
+          <path d="M240 125a14 12 0 0 1 28 0z" fill="#fff" />
+        </g>
+        <g>
+          <circle cx="104" cy="148" r="19" fill="#ff8c78" />
+          <circle cx="104" cy="142" r="6.5" fill="#fff" />
+          <path d="M92 159a12 10 0 0 1 24 0z" fill="#fff" />
+        </g>
+        <g>
+          <circle cx="216" cy="148" r="19" fill="#b497ff" />
+          <circle cx="216" cy="142" r="6.5" fill="#fff" />
+          <path d="M204 159a12 10 0 0 1 24 0z" fill="#fff" />
+        </g>
+      </svg>
+      <h2>Bring your people together</h2>
+      <p>Make a group to chat with family, friends or your team in one place.</p>
+      <button type="button" className="btn btn--primary gx__cta" onClick={() => onStart('')}>Create a group</button>
+      <p className="gx__label">Ideas to start with</p>
+      <div className="gx__cards">
+        {IDEAS.map((i) => (
+          <button key={i.name} type="button" className="gx__card" onClick={() => onStart(i.name)}>
+            <span className="gx__dot" style={{ background: i.tint }} aria-hidden>{i.emoji}</span>
+            <span><strong>{i.name}</strong><small>{i.hint}</small></span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function CreateGroup({ initialName, onBack, onCreated }: { initialName: string; onBack: () => void; onCreated: (id: string) => void | Promise<void> }) {
   const [contacts, setContacts] = useState<Contact[] | null>(null)
   const [picked, setPicked] = useState<Set<string>>(new Set())
-  const [name, setName] = useState('')
+  const [name, setName] = useState(initialName)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
