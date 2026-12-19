@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase'
 
 export type LastSeenWho = 'everyone' | 'contacts' | 'nobody'
-export type OnlineWho = 'everyone' | 'same'
+export type OnlineWho = 'everyone' | 'same' | 'off'
 export interface PrivacySettings {
   last_seen: LastSeenWho
   online: OnlineWho

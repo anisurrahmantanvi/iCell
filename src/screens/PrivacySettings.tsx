@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { errorMessage } from '@/lib/supabase'
-import { DEFAULT_PRIVACY, loadPrivacy, savePrivacy, type LastSeenWho, type OnlineWho, type PrivacySettings } from '@/services/privacy'
+import { DEFAULT_PRIVACY, loadPrivacy, savePrivacy, type LastSeenWho, type PrivacySettings } from '@/services/privacy'
 
 function Choice<T extends string>({ title, hint, value, options, onChange }: { title: string; hint: string; value: T; options: Array<{ v: T; label: string }>; onChange: (v: T) => void }) {
   return (
@@ -14,6 +14,15 @@ function Choice<T extends string>({ title, hint, value, options, onChange }: { t
         </label>
       ))}
     </fieldset>
+  )
+}
+
+function Switch({ title, hint, on, onChange }: { title: string; hint: string; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} className="ws__row pv__switch" onClick={() => onChange(!on)}>
+      <span><strong>{title}</strong><small>{hint}</small></span>
+      <span className={on ? 'sw sw--on' : 'sw'} aria-hidden><i /></span>
+    </button>
   )
 }
 
@@ -45,19 +54,26 @@ export function PrivacySettingsPage({ userId, onOpenPolicy }: { userId: string; 
   return (
     <div className="settings">
       {error ? <p role="alert" className="notice">{error}</p> : null}
-      <Choice<LastSeenWho>
-        title="Last seen"
-        hint="Who can see when you were last in iCell."
-        value={s.last_seen}
-        options={[{ v: 'everyone', label: 'Everyone' }, { v: 'contacts', label: 'My contacts' }, { v: 'nobody', label: 'Nobody' }]}
-        onChange={(v) => void change({ ...s, last_seen: v })}
+      <Switch
+        title="Show last seen"
+        hint="When off, nobody can see when you were last in iCell."
+        on={s.last_seen !== 'nobody'}
+        onChange={(on) => void change({ ...s, last_seen: on ? 'everyone' : 'nobody' })}
       />
-      <Choice<OnlineWho>
-        title="Online status"
-        hint="Who can see that you are online right now."
-        value={s.online}
-        options={[{ v: 'everyone', label: 'Everyone' }, { v: 'same', label: 'Same as last seen' }]}
-        onChange={(v) => void change({ ...s, online: v })}
+      {s.last_seen !== 'nobody' ? (
+        <Choice<LastSeenWho>
+          title="Who sees my last seen"
+          hint="Choose the audience."
+          value={s.last_seen}
+          options={[{ v: 'everyone', label: 'Everyone' }, { v: 'contacts', label: 'My contacts' }]}
+          onChange={(v) => void change({ ...s, last_seen: v })}
+        />
+      ) : null}
+      <Switch
+        title="Show online status"
+        hint="When off, nobody sees the green “online” mark next to you."
+        on={s.online !== 'off'}
+        onChange={(on) => void change({ ...s, online: on ? 'everyone' : 'off' })}
       />
       <div className="card">
         <p className="card__value">Message requests</p>

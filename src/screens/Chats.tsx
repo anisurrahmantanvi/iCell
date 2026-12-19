@@ -94,6 +94,20 @@ export function Chats({
     return !t || personName(c.person).toLowerCase().includes(t) || (c.person?.username ?? '').toLowerCase().includes(t)
   })
 
+  const [onlineMap, setOnlineMap] = useState<Map<string, Presence>>(new Map())
+  const idsKey = (convos ?? []).filter((c) => c.route === 'icell' && c.person).map((c) => c.person!.id).join(',')
+  useEffect(() => {
+    if (!idsKey) return
+    let off = false
+    const load = () => void getPresence(idsKey.split(',')).then((m) => !off && setOnlineMap(m))
+    load()
+    const t = window.setInterval(load, 30_000)
+    return () => {
+      off = true
+      window.clearInterval(t)
+    }
+  }, [idsKey])
+
   return (
     <div className="wa-list">
       <label className="wa-search">
@@ -119,6 +133,7 @@ export function Chats({
               <span className="wa-av">
                 <Face person={c.person} size="large" />
                 <SourceBox route={c.route} />
+                {c.route === 'icell' && c.person && onlineMap.get(c.person.id)?.online ? <span className="wa-dot" title="online" /> : null}
               </span>
               <span className="wa-row__text">
                 <span className="wa-row__top">

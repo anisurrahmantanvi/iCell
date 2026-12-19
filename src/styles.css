@@ -222,3 +222,11 @@ button, input { font: inherit; color: inherit; }
 .pv__opt { display: flex; align-items: center; gap: 12px; padding: 10px 0; font-size: 16px; }
 .pv__opt input { width: 20px; height: 20px; accent-color: var(--accent); }
 .policy { width: 100%; height: calc(100vh - 140px); border: 0; border-radius: 12px; background: #fff; }
+
+.pv__switch { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; }
+.sw { flex:none; width:46px; height:26px; border-radius:13px; background:var(--line); position:relative; transition:background .15s; }
+.sw i { position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition:transform .15s; }
+.sw--on { background:var(--accent); }
+.sw--on i { transform:translateX(20px); }
+.wa-av { position:relative; }
+.wa-dot { position:absolute; right:0; top:0; width:13px; height:13px; border-radius:50%; background:#25d366; border:2px solid var(--bg, #fff); }
