@@ -13,7 +13,7 @@ export function Profile({ person, route, onBack, onCall }: { person: Person; rou
   useEffect(() => {
     if (route !== 'icell') return
     let off = false
-    void listContacts().then((l) => !off && setInContacts(l.some((c) => c.person.id === person.id)), () => !off && setInContacts(null))
+    void listContacts().then((l) => !off && setInContacts(l.some((c) => c.person?.id === person.id)), () => !off && setInContacts(null))
     return () => {
       off = true
     }
