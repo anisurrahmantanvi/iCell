@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Face } from '@/components/Face'
-import { previewOf } from '@/lib/att'
+import { PreviewLine } from '@/components/AttIcon'
+import { Phone } from 'lucide-react'
 import { Icon } from '@/components/Icon'
 import { errorMessage } from '@/lib/supabase'
 import { personName, type Person } from '@/services/contacts'
@@ -65,7 +66,7 @@ export function Requests({ onBack, onOpen, onChanged }: { onBack: () => void; on
               <span className="wa-row__text">
                 <span className="wa-row__top"><strong>{personName(r.person)}</strong></span>
                 <span className="wa-row__bottom">
-                  <span className="muted wa-row__preview">{r.calls > 0 ? `📞 Tried to call you${r.calls > 1 ? ` (${r.calls}×)` : ''}${r.last_body ? ' · ' : ''}` : ''}{previewOf(r.last_body)}</span>
+                  <span className="muted wa-row__preview">{r.calls > 0 ? <><Phone size={14} aria-hidden /> Tried to call you{r.calls > 1 ? ` (${r.calls}×)` : ''}{r.last_body ? ' · ' : ''}</> : null}<PreviewLine body={r.last_body} /></span>
                   {r.unread > 0 ? <span className="badge">{r.unread}</span> : null}
                 </span>
               </span>

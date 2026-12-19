@@ -25,14 +25,19 @@ export function parseAtt(content: string): { att: Att | null; text: string } {
   }
 }
 
-/** Short text for chat lists (the list keeps only the first characters, so a cut-off attachment is read loosely). */
-export function previewOf(content: string): string {
-  if (!content.startsWith(PREFIX)) return content
+export type AttKind = 'image' | 'once' | 'file' | 'audio' | 'voice' | 'loc' | 'live' | 'contact' | 'event' | 'other'
+
+/** For chat lists: which kind of attachment (for the icon) and the text to show. The list keeps only the first characters, so a cut-off attachment is read loosely. */
+export function previewParts(content: string): { kind: AttKind | null; text: string } {
+  if (!content.startsWith(PREFIX)) return { kind: null, text: content }
   const { att, text } = parseAtt(content)
   const k = att?.k ?? /"k":"([a-z]+)"/.exec(content)?.[1]
   const once = att ? 'o' in att && !!att.o : /"o":1/.test(content)
-  const label =
-    k === 'image' ? (once ? '📷 View once photo' : '📷 Photo') : k === 'file' ? '📄 File' : k === 'audio' ? '🎵 Audio' : k === 'voice' ? '🎤 Voice message'
-    : k === 'loc' ? '📍 Location' : k === 'live' ? '📍 Live location' : k === 'contact' ? '👤 Contact' : k === 'event' ? '📅 Event' : '📎 Attachment'
-  return text ? `${label} ${text}` : label
+  const map: Record<string, [AttKind, string]> = {
+    image: once ? ['once', 'View once photo'] : ['image', 'Photo'],
+    file: ['file', 'File'], audio: ['audio', 'Audio'], voice: ['voice', 'Voice message'],
+    loc: ['loc', 'Location'], live: ['live', 'Live location'], contact: ['contact', 'Contact'], event: ['event', 'Event'],
+  }
+  const [kind, label] = map[k ?? ''] ?? ['other', 'Attachment']
+  return { kind, text: text ? `${label} · ${text}` : label }
 }

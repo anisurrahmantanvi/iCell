@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { ic } from '@/lib/iconnecto'
 import { supabase } from '@/lib/supabase'
 import { parseAtt, type Att } from '@/lib/att'
+import { AttIcon } from '@/components/AttIcon'
 import { getLive, isLiveRunning, stopLive, type LiveRow } from '@/services/live'
 
 type Route = 'icell' | 'iconnecto'
@@ -86,11 +87,15 @@ function ViewOnce({ route, messageId, mine }: { route: Route; messageId: string;
     setErr('Could not open this photo.')
   }
 
-  const label =
-    state === 'loading' ? '📷 View once photo'
-    : state === 'opened' ? (mine ? '📷 Opened' : '📷 Opened · gone')
-    : mine ? '📷 View once photo · not opened yet'
-    : '📷 View once photo · tap to open'
+  const label = (
+    <>
+      <AttIcon kind="once" size={18} />{' '}
+      {state === 'loading' ? 'View once photo'
+        : state === 'opened' ? (mine ? 'Opened' : 'Opened · gone')
+        : mine ? 'View once photo · not opened yet'
+        : 'View once photo · tap to open'}
+    </>
+  )
   return (
     <>
       {mine || state === 'opened' || state === null ? (
@@ -131,11 +136,11 @@ function Media({ route, att, messageId, mine }: { route: Route; att: Extract<Att
   if (att.k === 'voice' || att.k === 'audio')
     return (
       <span className="att__audio">
-        <span>{att.k === 'voice' ? '🎤 Voice message' : `🎵 ${att.n ?? 'Audio'}`}{att.d ? ` · ${Math.floor(att.d / 60)}:${String(Math.round(att.d % 60)).padStart(2, '0')}` : ''}</span>
+        <span><AttIcon kind={att.k === 'voice' ? 'voice' : 'audio'} /> {att.k === 'voice' ? 'Voice message' : (att.n ?? 'Audio')}{att.d ? ` · ${Math.floor(att.d / 60)}:${String(Math.round(att.d % 60)).padStart(2, '0')}` : ''}</span>
         <audio controls preload="none" src={url} />
       </span>
     )
-  return <a className="att__file" href={url} target="_blank" rel="noreferrer">📄 {att.n ?? 'File'}</a>
+  return <a className="att__file" href={url} target="_blank" rel="noreferrer"><AttIcon kind="file" /> {att.n ?? 'File'}</a>
 }
 
 function mapUrl(lat: number, lng: number): string {
@@ -163,13 +168,13 @@ function Live({ id, until, mine }: { id: string; until: string; mine: boolean })
     }
   }, [id])
   const ended = row === null || (row && (row.stopped_at !== null || new Date(row.expires_at).getTime() < Date.now())) || new Date(until).getTime() < Date.now()
-  if (row === undefined) return <span className="att__note">📍 Live location…</span>
+  if (row === undefined) return <span className="att__note"><AttIcon kind="live" /> Live location…</span>
   if (ended || !row)
-    return <span className="att__note">📍 Live location ended</span>
+    return <span className="att__note"><AttIcon kind="live" /> Live location ended</span>
   return (
     <span className="att__live">
       <iframe title="Live location" src={mapUrl(row.lat, row.lng)} loading="lazy" />
-      <span className="att__note">📍 Live until {new Date(until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · updated {ago(row.updated_at)}</span>
+      <span className="att__note"><AttIcon kind="live" /> Live until {new Date(until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · updated {ago(row.updated_at)}</span>
       {mine ? (
         <>
           {!isLiveRunning(id) ? <span className="att__note">Updates only while iCell is open on this phone.</span> : null}
@@ -188,16 +193,16 @@ export function MessageBody({ content, route, messageId, mine }: { content: stri
   if (!att) return <span>{content}</span>
   let body: React.ReactNode
   if (att.k === 'image' || att.k === 'file' || att.k === 'audio' || att.k === 'voice') body = <Media route={route} att={att} messageId={messageId} mine={mine} />
-  else if (att.k === 'live') body = route === 'icell' ? <Live id={att.id} until={att.until} mine={mine} /> : <span className="att__note">📍 Live location</span>
+  else if (att.k === 'live') body = route === 'icell' ? <Live id={att.id} until={att.until} mine={mine} /> : <span className="att__note"><AttIcon kind="live" /> Live location</span>
   else if (att.k === 'loc')
     body = (
       <span className="att__live">
         <iframe title="Location" src={mapUrl(att.lat, att.lng)} loading="lazy" />
-        <a className="att__file" href={`https://www.openstreetmap.org/?mlat=${att.lat}&mlon=${att.lng}#map=17/${att.lat}/${att.lng}`} target="_blank" rel="noreferrer">📍 Open location</a>
+        <a className="att__file" href={`https://www.openstreetmap.org/?mlat=${att.lat}&mlon=${att.lng}#map=17/${att.lat}/${att.lng}`} target="_blank" rel="noreferrer"><AttIcon kind="loc" /> Open location</a>
       </span>
     )
-  else if (att.k === 'contact') body = <span>👤 Contact: {att.dn ?? ''} @{att.u}</span>
-  else if (att.k === 'event') body = <span>📅 {att.t}{att.w ? ` · ${att.w}` : ''} · {new Date(att.at).toLocaleString()}</span>
+  else if (att.k === 'contact') body = <span><AttIcon kind="contact" /> Contact: {att.dn ?? ''} @{att.u}</span>
+  else if (att.k === 'event') body = <span><AttIcon kind="event" /> {att.t}{att.w ? ` · ${att.w}` : ''} · {new Date(att.at).toLocaleString()}</span>
   else body = null
   return (
     <span className="att">

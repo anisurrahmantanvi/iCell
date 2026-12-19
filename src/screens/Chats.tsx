@@ -7,7 +7,8 @@ import { iBlocked, unblockPerson } from '@/services/blocks'
 import { useBackLayer } from '@/lib/backstack'
 import { Face } from '@/components/Face'
 import { MessageBody } from '@/components/AttBubble'
-import { previewOf } from '@/lib/att'
+import { PreviewLine } from '@/components/AttIcon'
+import { Camera, Eye, Image as ImageIcon, MapPin, Navigation, Plus, Video, X } from 'lucide-react'
 import { Icon } from '@/components/Icon'
 import { getIcPresence, getPresence, presenceText, type Presence } from '@/services/presence'
 import { searchMessages, type MessageHit } from '@/services/search'
@@ -153,7 +154,7 @@ export function Chats({
                   <span className={c.unread > 0 ? 'wa-row__time wa-row__time--new' : 'wa-row__time'}>{dayOrTime(c.lastAt)}</span>
                 </span>
                 <span className="wa-row__bottom">
-                  <span className="muted wa-row__preview">{c.lastFromMe ? 'You: ' : ''}{previewOf(c.lastBody)}</span>
+                  <span className="muted wa-row__preview">{c.lastFromMe ? 'You: ' : ''}<PreviewLine body={c.lastBody} /></span>
                   {c.unread > 0 ? <span className="badge">{c.unread}</span> : null}
                 </span>
               </span>
@@ -174,7 +175,7 @@ export function Chats({
                       <strong>{personName(h.person)}</strong>
                       <span className="wa-row__time">{dayOrTime(h.created_at)}</span>
                     </span>
-                    <span className="wa-row__bottom"><span className="muted wa-row__preview">{h.fromMe ? 'You: ' : ''}{previewOf(h.body)}</span></span>
+                    <span className="wa-row__bottom"><span className="muted wa-row__preview">{h.fromMe ? 'You: ' : ''}<PreviewLine body={h.body} /></span></span>
                   </span>
                 </button>
               </li>
@@ -218,6 +219,10 @@ export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId
   }, [route, person.id, profile])
   const photoRef = useRef<HTMLInputElement | null>(null)
   const onceRef = useRef<HTMLInputElement | null>(null)
+  const cameraRef = useRef<HTMLInputElement | null>(null)
+  const [draft, setDraft] = useState<{ file: File; url: string; once: boolean; caption: string } | null>(null)
+  useBackLayer(draft !== null, () => setDraft(null))
+  useEffect(() => () => { if (draft) URL.revokeObjectURL(draft.url) }, [draft])
 
   // Online / last seen of this person (iCell people only; what they allow me to see).
   useEffect(() => {
@@ -307,18 +312,28 @@ export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId
     else setError(msg)
   }
 
-  async function pickPhoto(file: File | undefined, once: boolean) {
+  function openDraft(file: File | undefined, once: boolean) {
     setSheet(false)
-    if (!file || !api || sending) return
+    if (!file) return
+    if (!file.type.startsWith('image/')) return setError('Choose a photo.')
+    setError(null)
+    setDraft({ file, url: URL.createObjectURL(file), once, caption: '' })
+  }
+
+  async function sendDraft() {
+    if (!draft || !api || sending) return
+    const d = draft
     setSending(true)
     setError(null)
     try {
-      const blob = await compressImage(file)
+      const blob = await compressImage(d.file)
       if (blob.size > MAX_UPLOAD) throw new Error('This photo is bigger than 10 MB.')
-      const path = await api.upload(blob, file.name, once)
-      await sendBody(encodeAtt({ k: 'image', p: path, n: file.name.slice(0, 60), s: blob.size, ...(once ? { o: 1 as const } : {}) }))
+      const path = await api.upload(blob, d.file.name, d.once)
+      await sendBody(encodeAtt({ k: 'image', p: path, n: d.file.name.slice(0, 60), s: blob.size, ...(d.once ? { o: 1 as const } : {}) }, d.caption))
+      setDraft(null)
     } catch (err) {
       sendError(err)
+      setDraft(null)
     } finally {
       setSending(false)
     }
@@ -368,7 +383,7 @@ export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId
         </button>
         {route === 'icell' && !iBlock ? (
           <>
-            <button type="button" className="btn btn--small" aria-label="Video call" onClick={() => onCall(person, true)}>📹</button>
+            <button type="button" className="btn btn--small" aria-label="Video call" onClick={() => onCall(person, true)}><Video size={18} aria-hidden /></button>
             <button type="button" className="btn btn--small btn--primary" onClick={() => onCall(person)}>Call</button>
           </>
         ) : null}
@@ -393,22 +408,38 @@ export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId
         </div>
       ) : (
         <form className="thread__form" onSubmit={(e) => void send(e)}>
-          <button type="button" className="icon thread__attach" aria-label="Attach" onClick={() => { setLiveSheet(false); setSheet((v) => !v) }}>＋</button>
+          <button type="button" className="icon thread__attach" aria-label="Attach" onClick={() => { setLiveSheet(false); setSheet((v) => !v) }}><Plus size={26} aria-hidden /></button>
           <input type="text" placeholder="Message" maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" />
           <button type="submit" className="btn btn--primary" disabled={sending || !text.trim() || !api || blocked}>Send</button>
         </form>
       )}
-      <input ref={photoRef} type="file" accept="image/*" hidden onChange={(e) => { void pickPhoto(e.target.files?.[0], false); e.target.value = '' }} />
-      <input ref={onceRef} type="file" accept="image/*" hidden onChange={(e) => { void pickPhoto(e.target.files?.[0], true); e.target.value = '' }} />
+      <input ref={photoRef} type="file" accept="image/*" hidden onChange={(e) => { openDraft(e.target.files?.[0], false); e.target.value = '' }} />
+      <input ref={onceRef} type="file" accept="image/*" hidden onChange={(e) => { openDraft(e.target.files?.[0], true); e.target.value = '' }} />
+      <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { openDraft(e.target.files?.[0], false); e.target.value = '' }} />
+      {draft ? (
+        <div className="draft" role="dialog" aria-label="Send photo">
+          <button type="button" className="icon draft__x" aria-label="Cancel" onClick={() => setDraft(null)}><X size={26} aria-hidden /></button>
+          <img src={draft.url} alt="Selected photo" />
+          <div className="draft__bar">
+            <input type="text" placeholder="Add a caption or send" maxLength={500} value={draft.caption} onChange={(e) => setDraft({ ...draft, caption: e.target.value })} />
+            <button type="button" className={draft.once ? 'draft__once draft__once--on' : 'draft__once'} aria-pressed={draft.once} aria-label="View once" onClick={() => setDraft({ ...draft, once: !draft.once })}><Eye size={22} aria-hidden /></button>
+            <button type="button" className="btn btn--primary" disabled={sending} onClick={() => void sendDraft()}>Send</button>
+          </div>
+          {draft.once ? <p className="draft__note">View once: they can open it a single time.</p> : null}
+        </div>
+      ) : null}
       {sheet ? (
         <div className="sheet" role="dialog" aria-label="Attach" onClick={() => { setSheet(false); setLiveSheet(false) }}>
           <div className="sheet__box" onClick={(e) => e.stopPropagation()}>
             {!liveSheet ? (
               <>
-                <button type="button" className="sheet__row" onClick={() => photoRef.current?.click()}>🖼 Photo</button>
-                <button type="button" className="sheet__row" onClick={() => onceRef.current?.click()}>1️⃣ View once photo</button>
-                <button type="button" className="sheet__row" onClick={() => void sendHere()}>📍 Current location</button>
-                {route === 'icell' ? <button type="button" className="sheet__row" onClick={() => setLiveSheet(true)}>📡 Live location (timer)</button> : null}
+                <div className="sheet__grid">
+                  <button type="button" className="sheet__tile" onClick={() => photoRef.current?.click()}><span><ImageIcon size={22} aria-hidden /></span>Gallery</button>
+                  <button type="button" className="sheet__tile" onClick={() => onceRef.current?.click()}><span><Eye size={22} aria-hidden /></span>View once</button>
+                  <button type="button" className="sheet__tile" onClick={() => cameraRef.current?.click()}><span><Camera size={22} aria-hidden /></span>Camera</button>
+                  <button type="button" className="sheet__tile" onClick={() => void sendHere()}><span><MapPin size={22} aria-hidden /></span>Location</button>
+                  {route === 'icell' ? <button type="button" className="sheet__tile" onClick={() => setLiveSheet(true)}><span><Navigation size={22} aria-hidden /></span>Live location</button> : null}
+                </div>
               </>
             ) : (
               <>

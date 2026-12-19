@@ -8,7 +8,7 @@ const PERSON_COLS = 'id, username, display_name, avatar_url, badge'
 
 function label(e: CallLogEntry): { text: string; bad: boolean } {
   const r = label0(e)
-  return e.kind === 'video' ? { ...r, text: `📹 ${r.text}` } : r
+  return e.kind === 'video' ? { ...r, text: `Video · ${r.text}` } : r
 }
 
 function label0(e: CallLogEntry): { text: string; bad: boolean } {
