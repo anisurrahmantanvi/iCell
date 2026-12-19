@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Profile } from './Profile'
+import { encodeAtt } from '@/lib/att'
+import { compressImage, MAX_UPLOAD } from '@/lib/photo'
+import { currentPosition, startLive } from '@/services/live'
+import { iBlocked, unblockPerson } from '@/services/blocks'
 import { useBackLayer } from '@/lib/backstack'
 import { Face } from '@/components/Face'
 import { MessageBody } from '@/components/AttBubble'
@@ -200,6 +204,20 @@ export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId
   const [presence, setPresence] = useState<Presence | undefined>()
   const [profile, setProfile] = useState(false)
   useBackLayer(profile, () => setProfile(false))
+  const [sheet, setSheet] = useState(false)
+  const [liveSheet, setLiveSheet] = useState(false)
+  useBackLayer(sheet, () => { setSheet(false); setLiveSheet(false) })
+  const [iBlock, setIBlock] = useState(false)
+  useEffect(() => {
+    if (route !== 'icell') return
+    let off = false
+    void iBlocked(person.id).then((b) => !off && setIBlock(b))
+    return () => {
+      off = true
+    }
+  }, [route, person.id, profile])
+  const photoRef = useRef<HTMLInputElement | null>(null)
+  const onceRef = useRef<HTMLInputElement | null>(null)
 
   // Online / last seen of this person (iCell people only; what they allow me to see).
   useEffect(() => {
@@ -276,6 +294,65 @@ export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId
     }
   }
 
+  async function sendBody(body: string) {
+    if (!api) return
+    const m = await api.send(body)
+    setMsgs((cur) => (cur ? [...cur, m] : [m]))
+  }
+
+  function sendError(err: unknown) {
+    const msg = errorMessage(err)
+    if (msg.includes('rate_limited')) setError('You are sending too fast. Wait a moment.')
+    else if (msg.includes('row-level security') || msg.includes('permission') || msg.includes('messaging is not available')) setError('This was not allowed. You may not be able to message this person.')
+    else setError(msg)
+  }
+
+  async function pickPhoto(file: File | undefined, once: boolean) {
+    setSheet(false)
+    if (!file || !api || sending) return
+    setSending(true)
+    setError(null)
+    try {
+      const blob = await compressImage(file)
+      if (blob.size > MAX_UPLOAD) throw new Error('This photo is bigger than 10 MB.')
+      const path = await api.upload(blob, file.name, once)
+      await sendBody(encodeAtt({ k: 'image', p: path, n: file.name.slice(0, 60), s: blob.size, ...(once ? { o: 1 as const } : {}) }))
+    } catch (err) {
+      sendError(err)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  async function sendHere() {
+    setSheet(false)
+    setError(null)
+    setSending(true)
+    try {
+      const p = await currentPosition()
+      await sendBody(encodeAtt({ k: 'loc', lat: p.lat, lng: p.lng }))
+    } catch (err) {
+      sendError(err)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  async function shareLive(minutes: number) {
+    setSheet(false)
+    setLiveSheet(false)
+    setError(null)
+    setSending(true)
+    try {
+      const { id, until } = await startLive(person.id, minutes)
+      await sendBody(encodeAtt({ k: 'live', id, until }))
+    } catch (err) {
+      sendError(err)
+    } finally {
+      setSending(false)
+    }
+  }
+
   if (profile) return <Profile person={person} route={route} onBack={() => setProfile(false)} onCall={onCall} />
 
   return (
@@ -297,17 +374,49 @@ export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId
         {blocked ? <p role="alert" className="notice">Messaging this person is not available.</p> : null}
         {(msgs ?? []).map((m) => (
           <div key={m.id} className={m.sender_id === selfId ? 'bubble bubble--me' : 'bubble'}>
-            <MessageBody content={m.body} iconnecto={route === 'iconnecto'} />
+            <MessageBody content={m.body} route={route} messageId={m.id} mine={m.sender_id === selfId} />
             <small>{timeOf(m.created_at)}</small>
           </div>
         ))}
         <div ref={endRef} />
       </div>
       {error ? <p role="alert" className="notice">{error}</p> : null}
-      <form className="thread__form" onSubmit={(e) => void send(e)}>
-        <input type="text" placeholder="Message" maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" />
-        <button type="submit" className="btn btn--primary" disabled={sending || !text.trim() || !api || blocked}>Send</button>
-      </form>
+      {iBlock ? (
+        <div className="thread__blocked">
+          <span>You blocked this person.</span>
+          <button type="button" className="btn btn--small" onClick={() => void unblockPerson(person.id).then(() => setIBlock(false)).catch((e) => setError(errorMessage(e)))}>Unblock</button>
+        </div>
+      ) : (
+        <form className="thread__form" onSubmit={(e) => void send(e)}>
+          <button type="button" className="icon thread__attach" aria-label="Attach" onClick={() => { setLiveSheet(false); setSheet((v) => !v) }}>＋</button>
+          <input type="text" placeholder="Message" maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" />
+          <button type="submit" className="btn btn--primary" disabled={sending || !text.trim() || !api || blocked}>Send</button>
+        </form>
+      )}
+      <input ref={photoRef} type="file" accept="image/*" hidden onChange={(e) => { void pickPhoto(e.target.files?.[0], false); e.target.value = '' }} />
+      <input ref={onceRef} type="file" accept="image/*" hidden onChange={(e) => { void pickPhoto(e.target.files?.[0], true); e.target.value = '' }} />
+      {sheet ? (
+        <div className="sheet" role="dialog" aria-label="Attach" onClick={() => { setSheet(false); setLiveSheet(false) }}>
+          <div className="sheet__box" onClick={(e) => e.stopPropagation()}>
+            {!liveSheet ? (
+              <>
+                <button type="button" className="sheet__row" onClick={() => photoRef.current?.click()}>🖼 Photo</button>
+                <button type="button" className="sheet__row" onClick={() => onceRef.current?.click()}>1️⃣ View once photo</button>
+                <button type="button" className="sheet__row" onClick={() => void sendHere()}>📍 Current location</button>
+                {route === 'icell' ? <button type="button" className="sheet__row" onClick={() => setLiveSheet(true)}>📡 Live location (timer)</button> : null}
+              </>
+            ) : (
+              <>
+                <p className="sheet__title">Share live location for…</p>
+                <button type="button" className="sheet__row" onClick={() => void shareLive(15)}>15 minutes</button>
+                <button type="button" className="sheet__row" onClick={() => void shareLive(60)}>1 hour</button>
+                <button type="button" className="sheet__row" onClick={() => void shareLive(480)}>8 hours</button>
+                <p className="muted sheet__note">Your position updates while iCell is open. It stops by itself when the time ends.</p>
+              </>
+            )}
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }

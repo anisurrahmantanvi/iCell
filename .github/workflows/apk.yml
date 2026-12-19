@@ -52,7 +52,7 @@ jobs:
           s=open(p).read()
           if 'xmlns:tools' not in s:
               s=s.replace('<manifest ','<manifest xmlns:tools="http://schemas.android.com/tools" ',1)
-          perms=''.join('<uses-permission android:name="android.permission.%s" />\n'%x for x in ['RECORD_AUDIO','MODIFY_AUDIO_SETTINGS','POST_NOTIFICATIONS','USE_FULL_SCREEN_INTENT','VIBRATE','WAKE_LOCK'])
+          perms=''.join('<uses-permission android:name="android.permission.%s" />\n'%x for x in ['RECORD_AUDIO','CAMERA','ACCESS_FINE_LOCATION','ACCESS_COARSE_LOCATION','MODIFY_AUDIO_SETTINGS','POST_NOTIFICATIONS','USE_FULL_SCREEN_INTENT','VIBRATE','WAKE_LOCK'])
           s=s.replace('</manifest>',perms+'</manifest>')
           # our service handles every push for this app, so the push plugin's own service is removed
           svc='<service android:name="com.capacitorjs.plugins.pushnotifications.MessagingService" tools:node="remove" />\n<service android:name=".CallMessagingService" android:exported="false"><intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter></service>\n'

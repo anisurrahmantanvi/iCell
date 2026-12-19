@@ -103,9 +103,18 @@ export interface Thread {
   route: Route
   load: () => Promise<ChatMessage[]>
   send: (body: string) => Promise<ChatMessage>
+  /** Uploads a photo to this chat's private storage and returns its path (to be put in an attachment message). */
+  upload: (blob: Blob, name: string, once: boolean) => Promise<string>
   markRead: () => Promise<void>
   /** Calls back for each new message from the other person. Returns the unsubscribe function. */
   subscribe: (onMessage: (m: ChatMessage) => void) => Promise<() => void>
+}
+
+
+function extOf(name: string, type: string): string {
+  const m = /\.([a-z0-9]{1,8})$/i.exec(name)
+  if (m) return m[1].toLowerCase()
+  return type.includes('png') ? 'png' : type.includes('webp') ? 'webp' : 'jpg'
 }
 
 export function icellThread(myId: string, otherId: string): Thread {
@@ -125,6 +134,12 @@ export function icellThread(myId: string, otherId: string): Thread {
       const { data, error } = await supabase.from('messages').insert({ recipient_id: otherId, body: body.trim() }).select(ICELL_COLS).single()
       if (error) throw new Error(error.message)
       return data as ChatMessage
+    },
+    async upload(blob, name, once) {
+      const path = `${myId}/${otherId}/${once ? 'once-' : ''}${crypto.randomUUID()}.${extOf(name, blob.type)}`
+      const { error } = await supabase.storage.from('chat-media').upload(path, blob, { contentType: (blob.type || 'image/jpeg').split(';')[0], upsert: false })
+      if (error) throw new Error(error.message)
+      return path
     },
     async markRead() {
       const { error } = await supabase
@@ -168,6 +183,14 @@ export function iconnectoThread(otherId: string): Thread {
       if (error) throw new Error(error.message)
       const r = data as { id: string; sender_id: string; content: string; created_at: string }
       return { id: r.id, sender_id: r.sender_id, body: r.content, created_at: r.created_at }
+    },
+    async upload(blob, name, once) {
+      const me = (await ic.auth.getUser()).data.user?.id
+      if (!me) throw new Error('Link iConnecto first.')
+      const path = `${await chat()}/${me}/${once ? 'once-' : ''}${crypto.randomUUID()}.${extOf(name, blob.type)}`
+      const { error } = await ic.storage.from('chat-media').upload(path, blob, { contentType: (blob.type || 'image/jpeg').split(';')[0], upsert: false })
+      if (error) throw new Error(error.message)
+      return path
     },
     async markRead() {
       const { error } = await ic.rpc('mark_chat_read', { p_chat: await chat() })

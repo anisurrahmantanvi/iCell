@@ -130,7 +130,7 @@ export function Home({ session }: { session: Session }) {
       else setActiveCall(call.id)
     } catch (e) {
       const m = errorMessage(e)
-      setNotice(m.includes('public.calls') ? 'Calls need a one-time database setup (icell_0002_calls.sql) that has not been run yet.' : m)
+      setNotice(m.toLowerCase().includes('not allowed') ? 'You cannot call this person.' : m.includes('public.calls') ? 'Calls need a one-time database setup (icell_0002_calls.sql) that has not been run yet.' : m)
     }
   }, [])
 

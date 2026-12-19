@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { Face } from '@/components/Face'
 import { Icon } from '@/components/Icon'
 import { errorMessage } from '@/lib/supabase'
+import { blockPerson, iBlocked, unblockPerson } from '@/services/blocks'
 import { addContact, listContacts, personName, removeContact, type Person } from '@/services/contacts'
 
 /** Someone's profile, opened from the chat header: photo, name, how to reach them, and whether they are in my contacts. */
 export function Profile({ person, route, onBack, onCall }: { person: Person; route: 'icell' | 'iconnecto'; onBack: () => void; onCall: (p: Person) => void }) {
   const [inContacts, setInContacts] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
+  const [blockedByMe, setBlockedByMe] = useState<boolean | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -18,6 +20,31 @@ export function Profile({ person, route, onBack, onCall }: { person: Person; rou
       off = true
     }
   }, [route, person.id])
+
+  useEffect(() => {
+    if (route !== 'icell') return
+    let off = false
+    void iBlocked(person.id).then((b) => !off && setBlockedByMe(b))
+    return () => {
+      off = true
+    }
+  }, [route, person.id])
+
+  async function toggleBlock() {
+    if (busy || blockedByMe === null) return
+    if (!blockedByMe && !window.confirm(`Block ${personName(person)}? They will not be able to message or call you, and will not see your online status.`)) return
+    setBusy(true)
+    setError(null)
+    try {
+      if (blockedByMe) await unblockPerson(person.id)
+      else await blockPerson(person.id)
+      setBlockedByMe(!blockedByMe)
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function toggle() {
     if (busy || inContacts === null) return
@@ -55,6 +82,13 @@ export function Profile({ person, route, onBack, onCall }: { person: Person; rou
           <p className="card__value">{inContacts ? 'In your contacts' : 'Not in your contacts'}</p>
           <p className="card__small">{inContacts ? 'Their calls ring on your phone.' : 'Their calls do not ring. They arrive as call requests.'}</p>
           <button type="button" className="btn btn--small" disabled={busy} onClick={() => void toggle()}>{inContacts ? 'Remove from contacts' : 'Add to contacts'}</button>
+        </div>
+      ) : null}
+      {route === 'icell' && blockedByMe !== null ? (
+        <div className="card">
+          <p className="card__value">{blockedByMe ? 'Blocked' : 'Block'}</p>
+          <p className="card__small">{blockedByMe ? 'This person cannot message or call you.' : 'A blocked person cannot message or call you and cannot see your online status.'}</p>
+          <button type="button" className="btn btn--small" disabled={busy} onClick={() => void toggleBlock()}>{blockedByMe ? 'Unblock' : 'Block this person'}</button>
         </div>
       ) : null}
       {route === 'iconnecto' ? (

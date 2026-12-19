@@ -2,10 +2,15 @@
 export type Att =
   | { k: 'image' | 'file' | 'audio' | 'voice'; p: string; n?: string; s?: number; d?: number; o?: 1 }
   | { k: 'loc'; lat: number; lng: number }
+  | { k: 'live'; id: string; until: string }
   | { k: 'contact'; u: string; dn?: string }
   | { k: 'event'; t: string; at: string; w?: string }
 
 const PREFIX = '::att::'
+
+export function encodeAtt(a: Att, caption = ''): string {
+  return `${PREFIX}${JSON.stringify(a)}${caption.trim() ? `\n${caption.trim()}` : ''}`
+}
 
 export function parseAtt(content: string): { att: Att | null; text: string } {
   if (!content.startsWith(PREFIX)) return { att: null, text: content }
@@ -28,6 +33,6 @@ export function previewOf(content: string): string {
   const once = att ? 'o' in att && !!att.o : /"o":1/.test(content)
   const label =
     k === 'image' ? (once ? '📷 View once photo' : '📷 Photo') : k === 'file' ? '📄 File' : k === 'audio' ? '🎵 Audio' : k === 'voice' ? '🎤 Voice message'
-    : k === 'loc' ? '📍 Location' : k === 'contact' ? '👤 Contact' : k === 'event' ? '📅 Event' : '📎 Attachment'
+    : k === 'loc' ? '📍 Location' : k === 'live' ? '📍 Live location' : k === 'contact' ? '👤 Contact' : k === 'event' ? '📅 Event' : '📎 Attachment'
   return text ? `${label} ${text}` : label
 }
