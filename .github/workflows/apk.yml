@@ -41,7 +41,7 @@ jobs:
       - name: Create the Android project (files are bundled in the APK)
         run: |
           cat > capacitor.config.json <<'JSON'
-          {"appId":"com.iconnecto.call","appName":"iCell","webDir":"dist","server":{"androidScheme":"https"}}
+          {"appId":"com.iconnecto.call","appName":"iCell","webDir":"dist","server":{"androidScheme":"https"},"android":{"allowMixedContent":false,"webContentsDebuggingEnabled":false}}
           JSON
           npx cap add android
           # iCell's own native code: lock-screen incoming-call notification, over-lock-screen launch, small helper plugin
@@ -52,6 +52,10 @@ jobs:
           s=open(p).read()
           if 'xmlns:tools' not in s:
               s=s.replace('<manifest ','<manifest xmlns:tools="http://schemas.android.com/tools" ',1)
+          # no phone backups of the app data (login tokens), no plain-http traffic
+          s=s.replace('android:allowBackup="true"','android:allowBackup="false"')
+          if 'usesCleartextTraffic' not in s:
+              s=s.replace('<application','<application android:usesCleartextTraffic="false"',1)
           perms=''.join('<uses-permission android:name="android.permission.%s" />\n'%x for x in ['RECORD_AUDIO','CAMERA','ACCESS_FINE_LOCATION','ACCESS_COARSE_LOCATION','MODIFY_AUDIO_SETTINGS','POST_NOTIFICATIONS','USE_FULL_SCREEN_INTENT','VIBRATE','WAKE_LOCK'])
           s=s.replace('</manifest>',perms+'</manifest>')
           # our service handles every push for this app, so the push plugin's own service is removed

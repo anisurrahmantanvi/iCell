@@ -46,6 +46,13 @@ function ViewOnce({ route, messageId, mine }: { route: Route; messageId: string;
   useEffect(refresh, [refresh])
 
   useEffect(() => {
+    // Android: no screenshots or screen recording while the photo is open.
+    const w = window as unknown as { IcellSecure?: { set: (on: boolean) => void } }
+    w.IcellSecure?.set(!!url)
+    return () => w.IcellSecure?.set(false)
+  }, [url])
+
+  useEffect(() => {
     if (!url) return
     setLeft(40)
     const t = window.setInterval(() => setLeft((n) => n - 1), 1000)

@@ -11,6 +11,8 @@ import android.view.View;
 import android.view.WindowManager;
 import android.webkit.WebView;
 
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -88,6 +90,19 @@ public class MainActivity extends BridgeActivity {
             });
       }
     });
+
+    // Lets the page block screenshots / screen recording while a view-once photo is open.
+    if (getBridge() != null && getBridge().getWebView() != null) {
+      getBridge().getWebView().addJavascriptInterface(new Object() {
+        @JavascriptInterface
+        public void set(final boolean on) {
+          runOnUiThread(() -> {
+            if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+          });
+        }
+      }, "IcellSecure");
+    }
 
     handleCallIntent(getIntent());
   }
