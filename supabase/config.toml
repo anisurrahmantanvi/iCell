@@ -3,3 +3,9 @@ project_id = "icell"
 
 [functions.icell-send-push]
 verify_jwt = false
+
+[functions.view-once]
+verify_jwt = true
+
+[functions.link-preview]
+verify_jwt = true
