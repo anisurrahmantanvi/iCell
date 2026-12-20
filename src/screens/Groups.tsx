@@ -4,11 +4,13 @@ import { Icon } from '@/components/Icon'
 import { useBackLayer } from '@/lib/backstack'
 import { errorMessage } from '@/lib/supabase'
 import { listContacts, personName, type Contact, type Person } from '@/services/contacts'
+import { setGroupPhoto } from '@/services/avatar'
 import {
+  addGroupMembers,
   createGroup,
   leaveGroup,
   listGroups,
-  listMembers,
+  listMembersWithRole,
   loadGroupMessages,
   markGroupRead,
   sendGroupMessage,
@@ -16,6 +18,7 @@ import {
   subscribeGroupMessages,
   type GroupMessage,
   type GroupRow,
+  type Member,
 } from '@/services/groups'
 
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -28,7 +31,7 @@ function dayOrTime(iso: string): string {
   if (d.toDateString() === y.toDateString()) return 'Yesterday'
   return d.toLocaleDateString([], { day: '2-digit', month: '2-digit', year: '2-digit' })
 }
-const groupFace = (name: string): Person => ({ id: name, username: name, display_name: name, avatar_url: null, badge: null })
+const groupFace = (name: string, avatar: string | null = null): Person => ({ id: name, username: name, display_name: name, avatar_url: avatar, badge: null })
 
 export function Groups({ myId, onImmersive, onUnread }: { myId: string; onImmersive: (b: boolean) => void; onUnread: (n: number) => void }) {
   const [groups, setGroups] = useState<GroupRow[] | null>(null)
@@ -87,7 +90,7 @@ export function Groups({ myId, onImmersive, onUnread }: { myId: string; onImmers
         {(groups ?? []).map((g) => (
           <li key={g.id}>
             <button type="button" className="wa-row" onClick={() => setSel(g)}>
-              <Face person={groupFace(g.name)} size="large" />
+              <Face person={groupFace(g.name, g.avatar_url)} size="large" />
               <span className="wa-row__text">
                 <span className="wa-row__top">
                   <strong>{g.name}</strong>
@@ -249,20 +252,25 @@ function CreateGroup({ initialName, onBack, onCreated }: { initialName: string; 
 
 function GroupThread({ myId, group, onBack }: { myId: string; group: GroupRow; onBack: () => void }) {
   const [msgs, setMsgs] = useState<GroupMessage[] | null>(null)
-  const [members, setMembers] = useState<Person[]>([])
+  const [members, setMembers] = useState<Member[]>([])
   const [showMembers, setShowMembers] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [photo, setPhoto] = useState<string | null>(group.avatar_url)
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const photoRef = useRef<HTMLInputElement | null>(null)
+  const isAdmin = members.some((m) => m.person.id === myId && m.admin)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const endRef = useRef<HTMLDivElement | null>(null)
-  const names = useMemo(() => new Map(members.map((m) => [m.id, personName(m)])), [members])
+  const names = useMemo(() => new Map(members.map((m) => [m.person.id, personName(m.person)])), [members])
 
   useEffect(() => {
     let off = false
     let unsub: (() => void) | null = null
     void (async () => {
       try {
-        const [list, ppl] = await Promise.all([loadGroupMessages(group.id), listMembers(group.id)])
+        const [list, ppl] = await Promise.all([loadGroupMessages(group.id), listMembersWithRole(group.id)])
         if (off) return
         setMsgs(list)
         setMembers(ppl)
@@ -307,6 +315,25 @@ function GroupThread({ myId, group, onBack }: { myId: string; group: GroupRow; o
     }
   }
 
+  async function pickPhoto(file: File | undefined) {
+    if (!file || photoBusy) return
+    setPhotoBusy(true)
+    setError(null)
+    try {
+      setPhoto(await setGroupPhoto(myId, group.id, file))
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
+
+  async function addPeople(ids: string[]) {
+    await addGroupMembers(group.id, ids)
+    setMembers(await listMembersWithRole(group.id))
+    setAdding(false)
+  }
+
   async function leave() {
     if (!window.confirm(`Leave "${group.name}"?`)) return
     try {
@@ -321,16 +348,33 @@ function GroupThread({ myId, group, onBack }: { myId: string; group: GroupRow; o
     <div className="thread">
       <div className="thread__top">
         <button type="button" className="icon" aria-label="Back to groups" onClick={onBack}><Icon name="back" /></button>
-        <Face person={groupFace(group.name)} />
+        <Face person={groupFace(group.name, photo)} />
         <button type="button" className="row__text ws__headbtn" onClick={() => setShowMembers((v) => !v)}>
           <strong>{group.name}</strong>
           <span className="muted">{members.length || group.member_count} members · tap for info</span>
         </button>
       </div>
-      {showMembers ? (
+      {adding ? <AddPeople myId={myId} existing={new Set(members.map((m) => m.person.id))} onCancel={() => setAdding(false)} onAdd={addPeople} /> : null}
+      {showMembers && !adding ? (
         <div className="card">
           <p className="card__label">Members</p>
-          <p className="card__small">{members.map((m) => personName(m)).join(', ')}</p>
+          <ul className="wa-rows">
+            {members.map((m) => (
+              <li key={m.person.id} className="wa-row">
+                <Face person={m.person} />
+                <span className="wa-row__text">
+                  <span className="wa-row__top"><strong>{m.person.id === myId ? 'You' : personName(m.person)}</strong>{m.admin ? <span className="muted"> Admin</span> : null}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <input ref={photoRef} type="file" accept="image/*" hidden onChange={(e) => { void pickPhoto(e.target.files?.[0]); e.target.value = '' }} />
+          {isAdmin ? (
+            <p>
+              <button type="button" className="btn btn--small" onClick={() => setAdding(true)}>Add people</button>{' '}
+              <button type="button" className="btn btn--small" disabled={photoBusy} onClick={() => photoRef.current?.click()}>{photoBusy ? 'Saving photo…' : 'Change group photo'}</button>
+            </p>
+          ) : null}
           <button type="button" className="btn btn--small" onClick={() => void leave()}>Leave group</button>
         </div>
       ) : null}
@@ -351,6 +395,62 @@ function GroupThread({ myId, group, onBack }: { myId: string; group: GroupRow; o
         <input type="text" placeholder="Message" maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" />
         <button type="submit" className="btn btn--primary" disabled={sending || !text.trim()}>Send</button>
       </form>
+    </div>
+  )
+}
+
+/** Admin picks people from their own contacts who are not in the group yet. The database re-checks contacts and blocks. */
+function AddPeople({ existing, onCancel, onAdd }: { myId: string; existing: Set<string>; onCancel: () => void; onAdd: (ids: string[]) => Promise<void> }) {
+  const [contacts, setContacts] = useState<Contact[] | null>(null)
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    void listContacts().then((c) => setContacts(c.filter((x) => !existing.has(x.contact_id)))).catch((e) => {
+      setError(errorMessage(e))
+      setContacts([])
+    })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- read once when the panel opens
+  function toggle(id: string) {
+    setPicked((cur) => {
+      const n = new Set(cur)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      return n
+    })
+  }
+  async function submit() {
+    if (busy || picked.size === 0) return
+    setBusy(true)
+    setError(null)
+    try {
+      await onAdd([...picked])
+    } catch (e) {
+      setError(errorMessage(e))
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="card">
+      <p className="card__label">Add people ({picked.size} selected)</p>
+      {error ? <p role="alert" className="notice">{error}</p> : null}
+      {contacts === null ? <p className="muted">Loading…</p> : null}
+      {contacts !== null && contacts.length === 0 ? <p className="muted">Everyone in your contacts is already here.</p> : null}
+      <ul className="wa-rows">
+        {(contacts ?? []).map((c) => (
+          <li key={c.contact_id}>
+            <button type="button" className="wa-row" aria-pressed={picked.has(c.contact_id)} onClick={() => toggle(c.contact_id)}>
+              <Face person={c.person} />
+              <span className="wa-row__text"><span className="wa-row__top"><strong>{personName(c.person)}</strong></span></span>
+              <span className={picked.has(c.contact_id) ? 'tick tick--on' : 'tick'} aria-hidden>{picked.has(c.contact_id) ? '✓' : ''}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p>
+        <button type="button" className="btn btn--primary btn--small" disabled={busy || picked.size === 0} onClick={() => void submit()}>{busy ? 'Adding…' : 'Add'}</button>{' '}
+        <button type="button" className="btn btn--small" disabled={busy} onClick={onCancel}>Cancel</button>
+      </p>
     </div>
   )
 }

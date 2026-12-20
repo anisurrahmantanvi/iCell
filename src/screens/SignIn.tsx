@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { errorMessage, supabase } from '@/lib/supabase'
+import { checkUsername, type NameState } from '@/services/username'
 
 type Mode = 'signin' | 'signup' | 'verify'
 
@@ -15,6 +16,24 @@ export function SignIn() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [code, setCode] = useState('')
+  const [nameState, setNameState] = useState<NameState>('idle')
+
+  useEffect(() => {
+    const u = username.trim().toLowerCase()
+    if (mode !== 'signup' || !USERNAME_RE.test(u)) {
+      setNameState('idle')
+      return
+    }
+    setNameState('checking')
+    let off = false
+    const t = setTimeout(() => {
+      void checkUsername(u).then((r) => !off && setNameState(r)).catch(() => !off && setNameState('idle'))
+    }, 450)
+    return () => {
+      off = true
+      clearTimeout(t)
+    }
+  }, [username, mode])
 
   function switchMode(next: Mode) {
     setMode(next)
@@ -67,6 +86,10 @@ export function SignIn() {
       const uname = username.trim().toLowerCase()
       if (!USERNAME_RE.test(uname)) {
         setError('Username: 3–20 characters, only a–z, 0–9 and _.')
+        return
+      }
+      if (nameState === 'taken_icell' || nameState === 'taken_iconnecto') {
+        setError('That username is already taken. Please choose another one.')
         return
       }
       if (password.length < 8) {
@@ -173,6 +196,10 @@ export function SignIn() {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
               />
+              {nameState === 'checking' ? <small className="muted">Checking…</small> : null}
+              {nameState === 'free' ? <small>This username is free.</small> : null}
+              {nameState === 'taken_icell' ? <small role="alert">Taken in iCell. Try another.</small> : null}
+              {nameState === 'taken_iconnecto' ? <small role="alert">Taken in iConnecto. Try another so it stays yours in both apps.</small> : null}
             </label>
           </>
         ) : null}

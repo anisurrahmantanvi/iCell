@@ -6,12 +6,13 @@ import { disablePushForThisPhone } from '@/lib/push'
 import { errorMessage, supabase } from '@/lib/supabase'
 import type { IcLink } from '@/lib/iconnecto'
 import { removeProfilePhoto, setProfilePhoto } from '@/services/avatar'
+import { deleteMyAccount } from '@/services/account'
 import { useBackLayer } from '@/lib/backstack'
 import { CallAlerts } from './CallAlerts'
 import { PrivacySettingsPage } from './PrivacySettings'
 import { IconnectoLinkCard } from './IconnectoLink'
 
-type Sub = 'iconnecto' | 'account' | 'notifications' | 'name' | 'privacy' | 'policy' | null
+type Sub = 'iconnecto' | 'account' | 'delete' | 'notifications' | 'name' | 'privacy' | 'policy' | null
 
 /** WhatsApp-style settings: profile on top, then rows. Only rows that really work are shown. */
 export function Settings({
@@ -89,7 +90,7 @@ export function Settings({
     }
   }
 
-  const title = sub === 'iconnecto' ? 'Linked iConnecto' : sub === 'account' ? 'Account' : sub === 'notifications' ? 'Notifications' : sub === 'privacy' ? 'Privacy' : sub === 'policy' ? 'Privacy policy' : sub === 'name' ? 'Edit name' : 'Settings'
+  const title = sub === 'iconnecto' ? 'Linked iConnecto' : sub === 'account' ? 'Account' : sub === 'delete' ? 'Delete account' : sub === 'notifications' ? 'Notifications' : sub === 'privacy' ? 'Privacy' : sub === 'policy' ? 'Privacy policy' : sub === 'name' ? 'Edit name' : 'Settings'
 
   return (
     <div className="ws">
@@ -152,9 +153,11 @@ export function Settings({
             <p className="card__value">{session.user.email}</p>
           </div>
           <button type="button" className="btn" onClick={() => void disablePushForThisPhone().finally(() => void supabase.auth.signOut())}>Sign out</button>
+          <button type="button" className="btn btn--small" onClick={() => setSub('delete')}>Delete my account</button>
         </div>
       ) : null}
 
+      {sub === 'delete' ? <DeleteAccount onDone={() => void disablePushForThisPhone().finally(() => void supabase.auth.signOut({ scope: 'local' }))} /> : null}
       {sub === 'notifications' ? <CallAlerts /> : null}
       {sub === 'privacy' ? <PrivacySettingsPage userId={session.user.id} onOpenPolicy={() => setSub('policy')} /> : null}
       {sub === 'policy' ? <iframe className="policy" title="Privacy policy" src="privacy.html" /> : null}
@@ -169,5 +172,39 @@ export function Settings({
         </form>
       ) : null}
     </div>
+  )
+}
+
+function DeleteAccount({ onDone }: { onDone: () => void }) {
+  const [password, setPassword] = useState('')
+  const [word, setWord] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  async function go(e: FormEvent) {
+    e.preventDefault()
+    if (busy || word.trim() !== 'DELETE' || !password) return
+    setBusy(true)
+    setError(null)
+    try {
+      await deleteMyAccount(password)
+      onDone()
+    } catch (err) {
+      setError(errorMessage(err))
+      setBusy(false)
+    }
+  }
+  return (
+    <form className="card" onSubmit={(e) => void go(e)}>
+      <p className="card__label">Delete my account</p>
+      <p className="card__small">This removes your login, profile, photos, messages and call history from iCell for good. It cannot be undone. Your linked iConnecto account is not touched. Groups you started stay with the other members.</p>
+      <label className="card__small">Your password
+        <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+      </label>
+      <label className="card__small">Type DELETE to confirm
+        <input type="text" autoCapitalize="characters" autoComplete="off" value={word} onChange={(e) => setWord(e.target.value)} />
+      </label>
+      {error ? <p role="alert" className="notice">{error}</p> : null}
+      <button type="submit" className="btn btn--primary btn--small" disabled={busy || word.trim() !== 'DELETE' || !password}>{busy ? 'Deleting…' : 'Delete forever'}</button>
+    </form>
   )
 }

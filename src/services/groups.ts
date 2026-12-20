@@ -9,6 +9,7 @@ export interface GroupRow {
   last_sender: string | null
   last_at: string
   unread: number
+  avatar_url: string | null
 }
 
 export interface GroupMessage {
@@ -36,14 +37,32 @@ export async function createGroup(name: string, memberIds: string[]): Promise<st
   return String(data)
 }
 
+export interface Member {
+  person: Person
+  admin: boolean
+}
+
 export async function listMembers(groupId: string): Promise<Person[]> {
-  const m = await supabase.from('group_members').select('user_id').eq('group_id', groupId)
+  return (await listMembersWithRole(groupId)).map((m) => m.person)
+}
+
+export async function listMembersWithRole(groupId: string): Promise<Member[]> {
+  const m = await supabase.from('group_members').select('user_id, role').eq('group_id', groupId)
   if (m.error) throw new Error(m.error.message)
-  const ids = ((m.data ?? []) as Array<{ user_id: string }>).map((r) => r.user_id)
-  if (ids.length === 0) return []
-  const p = await supabase.from('profiles').select(PERSON_COLS).in('id', ids)
+  const rows = (m.data ?? []) as Array<{ user_id: string; role: string }>
+  if (rows.length === 0) return []
+  const p = await supabase.from('profiles').select(PERSON_COLS).in('id', rows.map((r) => r.user_id))
   if (p.error) throw new Error(p.error.message)
-  return (p.data ?? []) as Person[]
+  const byId = new Map(((p.data ?? []) as Person[]).map((x) => [x.id, x]))
+  return rows.flatMap((r) => {
+    const person = byId.get(r.user_id)
+    return person ? [{ person, admin: r.role === 'admin' }] : []
+  })
+}
+
+export async function addGroupMembers(groupId: string, memberIds: string[]): Promise<void> {
+  const { error } = await supabase.rpc('add_group_members', { p_group: groupId, p_members: memberIds })
+  if (error) throw new Error(error.message)
 }
 
 export async function leaveGroup(groupId: string, myId: string): Promise<void> {
