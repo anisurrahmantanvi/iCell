@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { safeSrc } from '@/lib/safeSrc'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { ic } from '@/lib/iconnecto'
 import { supabase } from '@/lib/supabase'
@@ -107,7 +108,7 @@ function ViewOnce({ route, messageId, mine }: { route: Route; messageId: string;
       {err ? <span className="att__note">{err}</span> : null}
       {url ? (
         <div className="att__big" role="dialog" aria-label="View once photo" onContextMenu={(e) => e.preventDefault()}>
-          <img src={url} alt="View once photo" draggable={false} />
+          <img src={safeSrc(url)} alt="View once photo" draggable={false} />
           <span className="att__count">Closes in {Math.max(left, 0)} s · opens only once</span>
           <button type="button" className="btn att__close" onClick={() => { setUrl(null); refresh() }}>Close</button>
         </div>
@@ -126,10 +127,10 @@ function Media({ route, att, messageId, mine }: { route: Route; att: Extract<Att
   if (att.k === 'image')
     return (
       <>
-        <button type="button" className="att__img" onClick={() => setBig(true)}><img src={url} alt={att.n ?? 'Photo'} loading="lazy" /></button>
+        <button type="button" className="att__img" onClick={() => setBig(true)}><img src={safeSrc(url)} alt={att.n ?? 'Photo'} loading="lazy" /></button>
         {big ? (
           <div className="att__big" role="dialog" aria-label="Photo" onClick={() => setBig(false)}>
-            <img src={url} alt={att.n ?? 'Photo'} />
+            <img src={safeSrc(url)} alt={att.n ?? 'Photo'} />
           </div>
         ) : null}
       </>
@@ -200,7 +201,7 @@ function LinkCard({ url }: { url: string }) {
   if (!p) return null
   return (
     <a className="lcard" href={p.url} target="_blank" rel="noreferrer noopener">
-      {p.image ? <img src={p.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none' }} /> : null}
+      {p.image ? <img src={safeSrc(p.image)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none' }} /> : null}
       <span className="lcard__body">
         <strong>{p.title}</strong>
         {p.description ? <span className="lcard__desc">{p.description}</span> : null}

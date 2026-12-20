@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { safeSrc } from '@/lib/safeSrc'
 import { Profile } from './Profile'
 import { encodeAtt } from '@/lib/att'
 import { compressImage, MAX_UPLOAD } from '@/lib/photo'
@@ -419,7 +420,7 @@ export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId
       {draft ? (
         <div className="draft" role="dialog" aria-label="Send photo">
           <button type="button" className="icon draft__x" aria-label="Cancel" onClick={() => setDraft(null)}><X size={26} aria-hidden /></button>
-          <img src={draft.url} alt="Selected photo" />
+          <img src={safeSrc(draft.url)} alt="Selected photo" />
           <div className="draft__bar">
             <input type="text" placeholder="Add a caption or send" maxLength={500} value={draft.caption} onChange={(e) => setDraft({ ...draft, caption: e.target.value })} />
             <button type="button" className={draft.once ? 'draft__once draft__once--on' : 'draft__once'} aria-pressed={draft.once} aria-label="View once" onClick={() => setDraft({ ...draft, once: !draft.once })}><Eye size={22} aria-hidden /></button>
