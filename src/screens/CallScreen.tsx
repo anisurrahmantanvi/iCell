@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Face } from '@/components/Face'
 import type { CallApi } from '@/hooks/useCall'
-import { personName } from '@/services/contacts'
+import { personName, type Person } from '@/services/contacts'
 
 function RemoteAudio({ stream }: { stream: MediaStream | null }) {
   const ref = useRef<HTMLAudioElement>(null)
@@ -43,8 +43,10 @@ function statusLabel(api: CallApi): string {
   }
 }
 
-export function CallScreen({ api, onClose }: { api: CallApi; onClose: () => void }) {
+export function CallScreen({ api, onClose, onHelp }: { api: CallApi; onClose: () => void; onHelp?: (peer: Person) => Promise<void> }) {
   const { phase } = api
+  const [helpMsg, setHelpMsg] = useState<string | null>(null)
+  const [helpBusy, setHelpBusy] = useState(false)
   const name = personName(api.peer)
   const live = phase === 'starting' || phase === 'ringing' || phase === 'connecting' || phase === 'connected'
 
@@ -71,6 +73,7 @@ export function CallScreen({ api, onClose }: { api: CallApi; onClose: () => void
       </div>
 
       <div className="call__notes">
+        {helpMsg ? <p role="status" className="notice notice--soft">{helpMsg}</p> : null}
         {phase === 'error' && api.problem ? <p role="alert" className="notice">{api.problem.message}</p> : null}
         {phase === 'connecting' && slow ? (
           <p role="status" className="notice notice--soft">
@@ -92,6 +95,15 @@ export function CallScreen({ api, onClose }: { api: CallApi; onClose: () => void
                 </button>
                 <button type="button" className="round" disabled={phase === 'starting'} onClick={api.flipCamera}>Flip</button>
               </>
+            ) : null}
+            {onHelp && phase === 'connected' && api.peer ? (
+              <button type="button" className="round" disabled={helpBusy} onClick={() => {
+                const peer = api.peer
+                if (!peer) return
+                setHelpBusy(true)
+                setHelpMsg(null)
+                void onHelp(peer).then(() => setHelpMsg(`Asked ${personName(peer)} to share their screen. Waiting for their answer…`), (e) => setHelpMsg(e instanceof Error ? e.message : 'Could not ask.')).finally(() => setHelpBusy(false))
+              }}>See their screen</button>
             ) : null}
             <button type="button" className="round round--end" onClick={() => void api.hangUp()}>
               {phase === 'ringing' && api.isCaller ? 'Cancel' : 'End'}

@@ -14,10 +14,11 @@ const LABEL: Record<keyof Perms, string> = { view: 'See the screen', control: 'T
 const TIMES = [5, 10, 15, 30, 60]
 
 /** Lives in Home. Shows incoming requests and the running session on top of everything. */
-export function SupportHost({ myId, hidden, onCall }: { myId: string; hidden: boolean; onCall: (p: Person, video: boolean) => void }) {
+export function SupportHost({ myId, inCall, onCall }: { myId: string; inCall: boolean; onCall: (p: Person, video: boolean) => void }) {
   const [incoming, setIncoming] = useState<SupportSession | null>(null)
   const [who, setWho] = useState<Person | null>(null)
   const [active, setActive] = useState<string | null>(null)
+  const [minimized, setMinimized] = useState(false)
   const [grant, setGrant] = useState<Perms>({ view: true, control: false, type: false, clipboard: false, files: false })
   const [minutes, setMinutes] = useState(15)
   const [error, setError] = useState<string | null>(null)
@@ -38,7 +39,7 @@ export function SupportHost({ myId, hidden, onCall }: { myId: string; hidden: bo
     return subscribeSessions(myId, take)
   }, [myId, take])
   useEffect(() => {
-    const on = (e: Event) => setActive(String((e as CustomEvent).detail))
+    const on = (e: Event) => { setMinimized(false); setActive(String((e as CustomEvent).detail)) }
     window.addEventListener('icell-support-join', on)
     return () => window.removeEventListener('icell-support-join', on)
   }, [])
@@ -51,7 +52,7 @@ export function SupportHost({ myId, hidden, onCall }: { myId: string; hidden: bo
       await respondSession(incoming.id, accept, grant, minutes)
       const id = incoming.id
       setIncoming(null)
-      if (accept) setActive(id)
+      if (accept) { setMinimized(false); setActive(id) }
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -86,9 +87,12 @@ export function SupportHost({ myId, hidden, onCall }: { myId: string; hidden: bo
         </div>
       ) : null}
       {active ? (
-        <div style={{ display: hidden ? 'none' : 'block' }}>
-          <SupportSessionView key={active} myId={myId} sessionId={active} onClose={() => setActive(null)} onCall={onCall} />
-        </div>
+        <>
+          <div style={{ display: minimized ? 'none' : 'block' }}>
+            <SupportSessionView key={active} myId={myId} sessionId={active} inCall={inCall} onMinimize={() => setMinimized(true)} onClose={() => setActive(null)} onCall={onCall} />
+          </div>
+          {minimized ? <button type="button" className="sup__pill" onClick={() => setMinimized(false)}>Screen sharing is on. Tap to open</button> : null}
+        </>
       ) : null}
     </>
   )

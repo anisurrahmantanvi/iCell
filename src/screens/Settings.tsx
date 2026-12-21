@@ -11,9 +11,8 @@ import { useBackLayer } from '@/lib/backstack'
 import { CallAlerts } from './CallAlerts'
 import { PrivacySettingsPage } from './PrivacySettings'
 import { IconnectoLinkCard } from './IconnectoLink'
-import { SupportHub } from './Support'
 
-type Sub = 'iconnecto' | 'account' | 'delete' | 'notifications' | 'support' | 'name' | 'privacy' | 'policy' | null
+type Sub = 'iconnecto' | 'account' | 'delete' | 'notifications' | 'name' | 'privacy' | 'policy' | null
 
 /** WhatsApp-style settings: profile on top, then rows. Only rows that really work are shown. */
 export function Settings({
@@ -91,7 +90,7 @@ export function Settings({
     }
   }
 
-  const title = sub === 'iconnecto' ? 'Linked iConnecto' : sub === 'account' ? 'Account' : sub === 'delete' ? 'Delete account' : sub === 'notifications' ? 'Notifications' : sub === 'support' ? 'Remote assistance' : sub === 'privacy' ? 'Privacy' : sub === 'policy' ? 'Privacy policy' : sub === 'name' ? 'Edit name' : 'Settings'
+  const title = sub === 'iconnecto' ? 'Linked iConnecto' : sub === 'account' ? 'Account' : sub === 'delete' ? 'Delete account' : sub === 'notifications' ? 'Notifications' : sub === 'privacy' ? 'Privacy' : sub === 'policy' ? 'Privacy policy' : sub === 'name' ? 'Edit name' : 'Settings'
 
   return (
     <div className="ws">
@@ -136,12 +135,6 @@ export function Settings({
               </button>
             </li>
             <li>
-              <button type="button" className="ws__row" onClick={() => setSub('support')}>
-                <Icon name="link" />
-                <span><strong>Remote assistance</strong><small>Help a contact, or get help, with your permission</small></span>
-              </button>
-            </li>
-            <li>
               <button type="button" className="ws__row" onClick={() => setSub('notifications')}>
                 <Icon name="bell" />
                 <span><strong>Notifications</strong><small>Incoming call alerts</small></span>
@@ -166,7 +159,6 @@ export function Settings({
 
       {sub === 'delete' ? <DeleteAccount onDone={() => void disablePushForThisPhone().finally(() => void supabase.auth.signOut({ scope: 'local' }))} /> : null}
       {sub === 'notifications' ? <CallAlerts /> : null}
-      {sub === 'support' ? <SupportHub myId={session.user.id} /> : null}
       {sub === 'privacy' ? <PrivacySettingsPage userId={session.user.id} onOpenPolicy={() => setSub('policy')} /> : null}
       {sub === 'policy' ? <iframe className="policy" title="Privacy policy" src="privacy.html" /> : null}
 

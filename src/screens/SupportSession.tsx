@@ -35,7 +35,7 @@ interface Got { id: string; name: string; url: string }
  * what the helper asks, but only what they allowed, only until the timer ends, and they can stop it at any moment.
  * The HELPER sees the screen and (if allowed) touches, types and sends files.
  */
-export function SupportSessionView({ myId, sessionId, onClose, onCall }: { myId: string; sessionId: string; onClose: () => void; onCall: (person: Person, video: boolean) => void }) {
+export function SupportSessionView({ myId, sessionId, inCall, onMinimize, onClose, onCall }: { myId: string; sessionId: string; inCall: boolean; onMinimize: () => void; onClose: () => void; onCall: (person: Person, video: boolean) => void }) {
   const [s, setS] = useState<SupportSession | null>(null)
   const [other, setOther] = useState<Person | null>(null)
   const [link, setLink] = useState<LinkState>('connecting')
@@ -383,6 +383,7 @@ export function SupportSessionView({ myId, sessionId, onClose, onCall }: { myId:
         <span className={`sup__dot ${live ? 'sup__dot--on' : ''}`} aria-hidden />
         <strong>{role === 'owner' ? `${personName(other)} is helping you` : `Helping ${personName(other)}`}</strong>
         {left !== null && s.status === 'active' ? <span className="sup__time" aria-label="Time left">{mmss(left)}</span> : null}
+        {inCall ? <button type="button" className="btn btn--small" onClick={onMinimize}>Back to call</button> : null}
         {role === 'helper' ? <button type="button" className="btn btn--small" onClick={() => void stop('ended by helper')}>End</button> : null}
       </div>
 
@@ -406,8 +407,8 @@ export function SupportSessionView({ myId, sessionId, onClose, onCall }: { myId:
           ) : null}
           {waitingText ? <p className="card__small">{waitingText}</p> : null}
           <div className="sup__row">
-            <button type="button" className="btn btn--small" onClick={() => other && onCall(other, false)}>Voice call</button>
-            <button type="button" className="btn btn--small" onClick={() => other && onCall(other, true)}>Video call</button>
+            {!inCall ? <button type="button" className="btn btn--small" onClick={() => other && onCall(other, false)}>Voice call</button> : null}
+            {!inCall ? <button type="button" className="btn btn--small" onClick={() => other && onCall(other, true)}>Video call</button> : null}
             {perms.files ? <button type="button" className="btn btn--small" onClick={() => fileInput.current?.click()}>Send a file</button> : null}
             {perms.clipboard ? <button type="button" className="btn btn--small" onClick={() => { void navigator.clipboard?.readText().then((t) => { if (t) { linkRef.current?.sendCtl({ t: 'clip', v: t.slice(0, 2000) }); logEvent(sessionId, 'clipboard', 'sent text') } }, () => setNote('Allow clipboard access to send copied text.')) }}>Send copied text</button> : null}
           </div>
@@ -441,8 +442,8 @@ export function SupportSessionView({ myId, sessionId, onClose, onCall }: { myId:
               {frame ? <a className="chip" href={frame} download={`screen-${Date.now()}.jpg`} onClick={() => logEvent(sessionId, 'screen_view', 'screenshot saved')}>Save screenshot</a> : null}
             </div>
             <div className="sup__row">
-              <button type="button" className="btn btn--small" onClick={() => other && onCall(other, false)}>Voice call</button>
-              <button type="button" className="btn btn--small" onClick={() => other && onCall(other, true)}>Video call</button>
+              {!inCall ? <button type="button" className="btn btn--small" onClick={() => other && onCall(other, false)}>Voice call</button> : null}
+              {!inCall ? <button type="button" className="btn btn--small" onClick={() => other && onCall(other, true)}>Video call</button> : null}
               {perms.files ? <button type="button" className="btn btn--small" onClick={() => fileInput.current?.click()}>Send a file</button> : null}
               {perms.clipboard ? <button type="button" className="btn btn--small" onClick={() => { void navigator.clipboard?.readText().then((t) => { if (t) { linkRef.current?.sendCtl({ t: 'clip', v: t.slice(0, 2000) }); logEvent(sessionId, 'clipboard', 'sent text') } }, () => setNote('Allow clipboard access to send copied text.')) }}>Send copied text</button> : null}
             </div>

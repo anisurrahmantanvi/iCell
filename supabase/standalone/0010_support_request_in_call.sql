@@ -1,0 +1,6 @@
+-- 0010: a helper may also ask for a screen-sharing session during a call the owner answered and that is still running.
+-- (Applied to the project as migration icell_support_request_in_call_0010; support_request is the same as in 0009 except for this check.)
+-- The check inside support_request now reads:
+--   not exists (contacts owner_id = p_owner and contact_id = me)
+--   and not exists (calls where status = 'accepted' and ended_at is null and started_at > now() - interval '3 hours' and the two people are caller/callee)
+-- Re-run the full function from the migration history if the project has to be rebuilt.
