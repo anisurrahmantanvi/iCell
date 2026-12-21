@@ -83,6 +83,21 @@ export async function refreshPushIfAllowed(): Promise<void> {
   }
 }
 
+/** Once, right after sign-in on this phone: if notifications were never asked about, show Android's allow box. Not asked again after that. */
+export async function askPushOnceAfterSignIn(): Promise<void> {
+  if (!pushAvailable()) return
+  const FLAG = 'icell.askedPush'
+  try {
+    const p = await pushPermission()
+    if (p === 'granted') { await registerToken(); return }
+    if (p === 'denied' || localStorage.getItem(FLAG)) return
+    localStorage.setItem(FLAG, '1')
+    await enablePush()
+  } catch (e) {
+    note('Error: ' + (e instanceof Error ? e.message : String(e)))
+  }
+}
+
 /** Call before signing out, so the next person on this phone does not receive your calls. */
 export async function disablePushForThisPhone(): Promise<void> {
   const token = remembered()

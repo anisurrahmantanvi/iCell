@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { errorMessage, supabase } from '@/lib/supabase'
-import { disablePushForThisPhone, refreshPushIfAllowed } from '@/lib/push'
+import { askPushOnceAfterSignIn, disablePushForThisPhone } from '@/lib/push'
 import { createCall, setCallStatus, subscribeCallRequests } from '@/services/calls'
 import type { Person } from '@/services/contacts'
 import { ActiveCall } from './ActiveCall'
@@ -101,9 +101,9 @@ export function Home({ session }: { session: Session }) {
     }
   }, [myId])
 
-  // If this phone already allowed call alerts, keep its token fresh. Never asks anything.
+  // After sign-in: if call alerts are already allowed, refresh this phone's token; if never asked, show Android's allow box once.
   useEffect(() => {
-    void refreshPushIfAllowed()
+    void askPushOnceAfterSignIn()
   }, [myId])
 
   // The Android app passes a tapped call notification (ring / answer / decline) to the page. Each hand-off has a number so it runs once.
