@@ -3,7 +3,9 @@ package com.iconnecto.call;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
+import android.media.AudioManager;
 import android.net.Uri;
+import androidx.core.content.ContextCompat;
 import android.os.Build;
 import android.provider.Settings;
 
@@ -27,6 +29,32 @@ public class CallSetupPlugin extends Plugin {
     r.put("notifications", notifications);
     r.put("fullScreenIntent", fullScreen);
     call.resolve(r);
+  }
+
+  /** Loudspeaker on/off for the running call. */
+  @PluginMethod
+  public void setSpeaker(PluginCall call) {
+    AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+    if (am != null) am.setSpeakerphoneOn(Boolean.TRUE.equals(call.getBoolean("on", false)));
+    call.resolve();
+  }
+
+  /** Keeps the call running while the person is in another screen or app. */
+  @PluginMethod
+  public void keepAlive(PluginCall call) {
+    Context ctx = getContext();
+    try {
+      if (Boolean.TRUE.equals(call.getBoolean("on", false))) {
+        Intent i = new Intent(ctx, CallKeepAliveService.class);
+        i.putExtra("video", Boolean.TRUE.equals(call.getBoolean("video", false)));
+        ContextCompat.startForegroundService(ctx, i);
+      } else {
+        ctx.startService(new Intent(ctx, CallKeepAliveService.class).setAction(CallKeepAliveService.ACTION_STOP));
+      }
+    } catch (Exception ignored) {
+      // best effort
+    }
+    call.resolve();
   }
 
   @PluginMethod

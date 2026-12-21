@@ -41,7 +41,9 @@ interface Me {
 export function Home({ session }: { session: Session }) {
   const [tab, setTab] = useState<Tab>('chats')
   const [me, setMe] = useState<Me | null>(null)
-  const [activeCall, setActiveCall] = useState<string | null>(null)
+  const [activeCall, setActiveCallRaw] = useState<string | null>(null)
+  const [callMin, setCallMin] = useState(false)
+  const setActiveCall = useCallback((id: string | null) => { setCallMin(false); setActiveCallRaw(id) }, [])
   const [notice, setNotice] = useState<string | null>(null)
   const [pushedCallId, setPushedCallId] = useState<string | null>(null)
   const myId = session.user.id
@@ -64,6 +66,8 @@ export function Home({ session }: { session: Session }) {
   useBackLayer(picking, () => setPicking(false))
   useBackLayer(requestsOpen, () => setRequestsOpen(false))
   useBackLayer(menu, () => setMenu(false))
+  // Phone Back during a call: go to the chats and keep the call running (a bar at the top returns to it).
+  useBackLayer(activeCall !== null && !callMin, () => setCallMin(true))
   // "I am online" signal (Last seen / Online status), once a minute while the app is open.
   useEffect(() => startHeartbeat(myId, !!link.userId), [myId, link.userId])
 
@@ -271,7 +275,7 @@ export function Home({ session }: { session: Session }) {
 
       <SupportHost myId={myId} inCall={activeCall !== null} onCall={(p, v) => void startCall(p, v)} />
       <IncomingCall myId={myId} busy={activeCall !== null} pushedCallId={pushedCallId} onAnswer={setActiveCall} />
-      {activeCall ? <ActiveCall callId={activeCall} myId={myId} onClose={() => { setActiveCall(null); setCallsVersion((v) => v + 1) }} onHelp={async (p) => { joinSupport(await requestSession(p.id, { view: true, minutes: 15 })) }} /> : null}
+      {activeCall ? <ActiveCall callId={activeCall} myId={myId} minimized={callMin} onMinimize={() => setCallMin(true)} onRestore={() => setCallMin(false)} onClose={() => { setActiveCall(null); setCallsVersion((v) => v + 1) }} onHelp={async (p) => { joinSupport(await requestSession(p.id, { view: true, minutes: 15 })) }} /> : null}
     </div>
   )
 }

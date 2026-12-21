@@ -13,6 +13,9 @@ export interface CallSetupStatus {
 interface CallSetupPlugin {
   status(): Promise<CallSetupStatus>
   openFullScreenSettings(): Promise<void>
+  setSpeaker(o: { on: boolean }): Promise<void>
+  /** Keeps the call alive while the person uses another screen or app (shows a "call in progress" notification). */
+  keepAlive(o: { on: boolean; video?: boolean }): Promise<void>
 }
 
 /** Small native helper written for iCell (mobile/CallSetupPlugin.java). */

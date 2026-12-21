@@ -4,6 +4,7 @@ import { errorMessage } from '@/lib/supabase'
 import { listContacts, getPerson, personName, type Contact, type Person } from '@/services/contacts'
 import { listSessions, requestSession, respondSession, subscribeSessions, type Perms, type SupportSession } from '@/services/support'
 import { REMOTE_CONTROL } from '@/lib/supportFeatures'
+import { useBackLayer } from '@/lib/backstack'
 import { SupportSessionView } from './SupportSession'
 
 const KEYS = (Object.keys({ view: 1, control: 1, type: 1, clipboard: 1, files: 1 }) as Array<keyof Perms>).filter((k) => REMOTE_CONTROL || k === 'view')
@@ -19,6 +20,7 @@ export function SupportHost({ myId, inCall, onCall }: { myId: string; inCall: bo
   const [who, setWho] = useState<Person | null>(null)
   const [active, setActive] = useState<string | null>(null)
   const [minimized, setMinimized] = useState(false)
+  useBackLayer(active !== null && !minimized, () => setMinimized(true))
   const [grant, setGrant] = useState<Perms>({ view: true, control: false, type: false, clipboard: false, files: false })
   const [minutes, setMinutes] = useState(15)
   const [error, setError] = useState<string | null>(null)
