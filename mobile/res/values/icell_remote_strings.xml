@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="icell_remote_control_desc">Lets a person you approve touch, swipe and type on this phone during a remote help session in iCell. It does nothing outside a session you allowed, and it never reads your screen.</string>
+</resources>

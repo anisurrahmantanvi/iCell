@@ -19,6 +19,7 @@ import { Settings } from './Settings'
 import { Groups } from './Groups'
 import { useBackLayer } from '@/lib/backstack'
 import { IncomingCall } from './IncomingCall'
+import { SupportHost } from './Support'
 
 type Tab = 'chats' | 'iconnecto' | 'groups' | 'calls' | 'settings'
 
@@ -267,6 +268,7 @@ export function Home({ session }: { session: Session }) {
         </nav>
       ) : null}
 
+      <SupportHost myId={myId} hidden={activeCall !== null} onCall={(p, v) => void startCall(p, v)} />
       <IncomingCall myId={myId} busy={activeCall !== null} pushedCallId={pushedCallId} onAnswer={setActiveCall} />
       {activeCall ? <ActiveCall callId={activeCall} myId={myId} onClose={() => { setActiveCall(null); setCallsVersion((v) => v + 1) }} /> : null}
     </div>

@@ -40,6 +40,7 @@ public class MainActivity extends BridgeActivity {
   @Override
   public void onCreate(Bundle savedInstanceState) {
     registerPlugin(CallSetupPlugin.class); // must come before super.onCreate
+    registerPlugin(RemoteSupportPlugin.class);
     super.onCreate(savedInstanceState);
 
     WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
