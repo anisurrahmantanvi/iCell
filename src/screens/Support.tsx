@@ -3,7 +3,10 @@ import { Face } from '@/components/Face'
 import { errorMessage } from '@/lib/supabase'
 import { listContacts, getPerson, personName, type Contact, type Person } from '@/services/contacts'
 import { listSessions, requestSession, respondSession, subscribeSessions, type Perms, type SupportSession } from '@/services/support'
+import { REMOTE_CONTROL } from '@/lib/supportFeatures'
 import { SupportSessionView } from './SupportSession'
+
+const KEYS = (Object.keys({ view: 1, control: 1, type: 1, clipboard: 1, files: 1 }) as Array<keyof Perms>).filter((k) => REMOTE_CONTROL || k === 'view')
 
 export const joinSupport = (id: string): void => { window.dispatchEvent(new CustomEvent('icell-support-join', { detail: id })) }
 
@@ -61,9 +64,9 @@ export function SupportHost({ myId, hidden, onCall }: { myId: string; hidden: bo
       {incoming ? (
         <div className="sheet sheet--top" role="dialog" aria-modal="true" aria-label="Remote help request">
           <div className="sheet__box sup__ask">
-            <p className="sheet__title">{personName(who)} wants to help you remotely</p>
+            <p className="sheet__title">{personName(who)} wants to see your screen</p>
             <p className="sheet__note"><strong>Only accept if you asked this person for help.</strong> Never share passwords, OTP codes or bank details, and hang up if anyone pressures you.</p>
-            {(Object.keys(LABEL) as Array<keyof Perms>).filter((k) => incoming[`ask_${k}` as keyof SupportSession]).map((k) => (
+            {KEYS.filter((k) => incoming[`ask_${k}` as keyof SupportSession]).map((k) => (
               <label key={k} className="sup__check">
                 <input type="checkbox" checked={grant[k]} disabled={k === 'view'} onChange={(e) => setGrant({ ...grant, [k]: e.target.checked })} />
                 <span>{LABEL[k]}</span>
@@ -133,12 +136,12 @@ export function SupportHub({ myId }: { myId: string }) {
     <div className="settings">
       <div className="card">
         <p className="card__label">Help someone</p>
-        <p className="card__small">Ask a contact if you may see their screen and help them. They decide what you can do and for how long, and they can stop it at any time. To get help yourself, ask your helper to send you a request from here. They must be in your contacts.</p>
+        <p className="card__small">Ask a contact if you may see their screen while you talk to them. They decide for how long, and they can stop it at any time. To get help yourself, ask your helper to send you a request from here. They must be in your contacts.</p>
       </div>
       {pick ? (
         <div className="card">
           <p className="card__label">Ask {personName(pick)} for</p>
-          {(Object.keys(LABEL) as Array<keyof Perms>).map((k) => (
+          {KEYS.map((k) => (
             <label key={k} className="sup__check">
               <input type="checkbox" checked={ask[k]} disabled={k === 'view'} onChange={(e) => setAsk({ ...ask, [k]: e.target.checked })} />
               <span>{LABEL[k]}</span>

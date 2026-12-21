@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { loadIceServers } from '@/lib/ice'
+import { REMOTE_CONTROL } from '@/lib/supportFeatures'
 import { canShareScreen, RemoteSupport, type CaptureOpts, type RemoteStatus } from '@/lib/remote'
 import { SupportLink, type LinkStats, type LinkState } from '@/lib/supportLink'
 import { endSession, getSession, listEvents, logEvent, permsOf, revokePermission, startSession, subscribeSessions, type Perms, type SupportEvent, type SupportSession } from '@/services/support'
@@ -10,6 +11,8 @@ const QUALITY: Record<Q, CaptureOpts> = { low: { fps: 2, width: 360, quality: 40
 const NO_PERMS: Perms = { view: false, control: false, type: false, clipboard: false, files: false }
 const MAX_FILE = 10 * 1024 * 1024
 const CHUNK = 16 * 1024
+/** In the screen-sharing-only release every other permission is treated as off, whatever the database says. */
+const clean = (p: Perms): Perms => (REMOTE_CONTROL ? p : { ...NO_PERMS, view: p.view })
 const FINISHED = ['ended', 'declined', 'cancelled', 'revoked', 'expired']
 
 function b64ToBuf(b64: string): ArrayBuffer {
@@ -51,6 +54,8 @@ export function SupportSessionView({ myId, sessionId, onClose, onCall }: { myId:
   const [prompt, setPrompt] = useState<{ kind: 'clip'; text: string } | { kind: 'file'; offer: Incoming } | null>(null)
   const [progress, setProgress] = useState<string | null>(null)
   const [got, setGot] = useState<Got[]>([])
+  const [paused, setPaused] = useState(false)
+  const pausedRef = useRef(false)
 
   const linkRef = useRef<SupportLink | null>(null)
   const permsRef = useRef<Perms>(NO_PERMS)
@@ -72,7 +77,7 @@ export function SupportSessionView({ myId, sessionId, onClose, onCall }: { myId:
   const apply = useCallback((x: SupportSession) => {
     sRef.current = x
     setS(x)
-    permsRef.current = x.status === 'requested' ? NO_PERMS : permsOf(x)
+    permsRef.current = x.status === 'requested' ? NO_PERMS : clean(permsOf(x))
     setPerms(permsRef.current)
   }, [])
 
@@ -186,14 +191,22 @@ export function SupportSessionView({ myId, sessionId, onClose, onCall }: { myId:
     const hs: Array<{ remove: () => Promise<void> }> = []
     let gone = false
     void RemoteSupport.addListener('frame', (f) => {
-      if (!permsRef.current.view) return
+      if (!permsRef.current.view || pausedRef.current) return
       linkRef.current?.sendFrame(b64ToBuf(f.data))
     }).then((x) => { if (gone) void x.remove(); else hs.push(x) })
     void RemoteSupport.addListener('stopped', () => { void stop('stopped from the notification') }).then((x) => { if (gone) void x.remove(); else hs.push(x) })
     return () => { gone = true; hs.forEach((x) => void x.remove()) }
   }, [role, stop])
+  const togglePause = (): void => {
+    const v = !pausedRef.current
+    pausedRef.current = v
+    setPaused(v)
+    linkRef.current?.sendCtl({ t: 'paused', v })
+    logEvent(sessionId, 'screen_view', v ? 'sharing paused' : 'sharing resumed')
+  }
   const sendPerms = useCallback(() => {
     linkRef.current?.sendCtl({ t: 'perms', perms: permsRef.current, control_ready: accRef.current !== false })
+    linkRef.current?.sendCtl({ t: 'paused', v: pausedRef.current })
   }, [])
   useEffect(() => {
     if (role !== 'owner' || !s || !canShareScreen()) return
@@ -218,8 +231,9 @@ export function SupportSessionView({ myId, sessionId, onClose, onCall }: { myId:
     if (!sess) return
     const mine = sess.owner_id === myId
     if (!mine) {
-      if (m.t === 'perms') { permsRef.current = m.perms as Perms; setPerms(permsRef.current); if (m.control_ready === false) setNote('Touch control is not turned on on their phone yet.') }
+      if (m.t === 'perms') { permsRef.current = clean(m.perms as Perms); setPerms(permsRef.current); if (m.control_ready === false) setNote('Touch control is not turned on on their phone yet.') }
       else if (m.t === 'device') setDevice(m.info as Record<string, unknown>)
+      else if (m.t === 'paused') { setPaused(m.v === true); if (m.v === true) setFrame(null) }
       else if (m.t === 'clip' && permsRef.current.clipboard) setPrompt({ kind: 'clip', text: String(m.v ?? '').slice(0, 2000) })
       return
     }
@@ -376,6 +390,8 @@ export function SupportSessionView({ myId, sessionId, onClose, onCall }: { myId:
         <div className="sup__owner">
           <p className="sup__banner" role="status">Remote access is ON. {personName(other)} can {Object.entries(perms).filter(([, v]) => v).map(([k]) => WHAT[k]).join(', ') || 'do nothing yet'}.</p>
           <button type="button" className="sup__stop" onClick={() => void stop('stopped by owner')}>STOP NOW</button>
+          <button type="button" className="btn" onClick={togglePause}>{paused ? 'Resume sharing' : 'Pause sharing (hide my screen for a moment)'}</button>
+          <p className="card__small">Before you share: close bank and bKash/Nagad apps, and do not open messages that contain OTP codes. Never read out a PIN, OTP or password.</p>
           <div className="sup__chips">
             {(['control', 'type', 'clipboard', 'files'] as const).filter((k) => perms[k]).map((k) => (
               <button key={k} type="button" className="chip" onClick={() => void revokePermission(sessionId, k).catch(() => undefined)}>Turn off: {WHAT[k]}</button>
@@ -398,7 +414,7 @@ export function SupportSessionView({ myId, sessionId, onClose, onCall }: { myId:
         </div>
       ) : (
         <div className="sup__helper">
-          {!frame || !perms.view ? <p className="sup__wait">{waitingText || (perms.view ? 'Waiting for the first picture…' : 'View access was not given.')}</p> : (
+          {paused ? <p className="sup__wait">They paused sharing for a moment.</p> : !frame || !perms.view ? <p className="sup__wait">{waitingText || (perms.view ? 'Waiting for the first picture…' : 'View access was not given.')}</p> : (
             <div className="sup__screen" style={{ overflow: zoom > 1 ? 'auto' : 'hidden' }}>
               <img ref={imgRef} src={frame} alt="Their screen" draggable={false} style={{ width: `${zoom * 100}%`, touchAction: perms.control ? 'none' : 'auto' }} onPointerDown={onDown} onPointerUp={onUp} />
             </div>

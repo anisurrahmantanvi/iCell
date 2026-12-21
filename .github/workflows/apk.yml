@@ -62,7 +62,9 @@ jobs:
           perms=''.join('<uses-permission android:name="android.permission.%s" />\n'%x for x in ['RECORD_AUDIO','CAMERA','ACCESS_FINE_LOCATION','ACCESS_COARSE_LOCATION','MODIFY_AUDIO_SETTINGS','POST_NOTIFICATIONS','USE_FULL_SCREEN_INTENT','VIBRATE','WAKE_LOCK','FOREGROUND_SERVICE','FOREGROUND_SERVICE_MEDIA_PROJECTION'])
           s=s.replace('</manifest>',perms+'</manifest>')
           # our service handles every push for this app, so the push plugin's own service is removed
-          svc='<service android:name="com.capacitorjs.plugins.pushnotifications.MessagingService" tools:node="remove" />\n<service android:name=".CallMessagingService" android:exported="false"><intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter></service>\n<service android:name=".RemoteCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection" />\n<service android:name=".RemoteControlService" android:exported="true" android:label="iCell Remote Control" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"><intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter><meta-data android:name="android.accessibilityservice" android:resource="@xml/remote_control_config" /></service>\n'
+          svc='<service android:name="com.capacitorjs.plugins.pushnotifications.MessagingService" tools:node="remove" />\n<service android:name=".CallMessagingService" android:exported="false"><intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter></service>\n<service android:name=".RemoteCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection" />\n'
+          # Screen sharing only in this release: the Accessibility service (remote touch/typing) is deliberately NOT declared.
+          # To turn remote control on later, add the <service .RemoteControlService> entry here and set REMOTE_CONTROL = true in src/lib/supportFeatures.ts.
           s=s.replace('</application>',svc+'</application>')
           open(p,'w').write(s)
           PY

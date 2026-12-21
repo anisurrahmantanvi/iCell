@@ -116,6 +116,15 @@ public class RemoteCaptureService extends Service {
   private void onImage(ImageReader r, int w, int h) {
     Image img = null;
     try {
+      DisplayMetrics cur = new DisplayMetrics();
+      ((WindowManager) getSystemService(WINDOW_SERVICE)).getDefaultDisplay().getRealMetrics(cur);
+      if (cur.widthPixels != realW || cur.heightPixels != realH) {
+        // The phone was turned: make the picture match the new shape.
+        realW = cur.widthPixels; realH = cur.heightPixels;
+        handler.post(this::rebuild);
+        img = r.acquireLatestImage();
+        return;
+      }
       img = r.acquireLatestImage();
       if (img == null) return;
       long now = System.currentTimeMillis();
