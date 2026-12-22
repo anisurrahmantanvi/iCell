@@ -14,7 +14,7 @@ import { CallAlerts } from './CallAlerts'
 import { PrivacySettingsPage } from './PrivacySettings'
 import { IconnectoLinkCard } from './IconnectoLink'
 
-type Sub = 'iconnecto' | 'account' | 'delete' | 'notifications' | 'name' | 'privacy' | 'policy' | 'blocked' | null
+type Sub = 'iconnecto' | 'account' | 'delete' | 'notifications' | 'name' | 'privacy' | 'policy' | 'blocked' | 'personal' | 'username' | 'email' | 'icellid' | null
 
 /** WhatsApp-style settings: profile on top, then rows. Only rows that really work are shown. */
 export function Settings({
@@ -42,7 +42,9 @@ export function Settings({
   const [photoBusy, setPhotoBusy] = useState(false)
   const [photoError, setPhotoError] = useState<string | null>(null)
   const [sub, setSub] = useState<Sub>(null)
-  useBackLayer(sub !== null, () => setSub(null))
+  const up = () => setSub(sub === 'name' || sub === 'username' || sub === 'email' || sub === 'icellid' ? 'personal' : null)
+  useBackLayer(sub !== null, up)
+  const [copied, setCopied] = useState(false)
   const [name, setName] = useState(displayName ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -92,12 +94,12 @@ export function Settings({
     }
   }
 
-  const title = sub === 'iconnecto' ? 'Linked iConnecto' : sub === 'account' ? 'Account' : sub === 'delete' ? 'Delete account' : sub === 'notifications' ? 'Notifications' : sub === 'privacy' ? 'Privacy' : sub === 'policy' ? 'About iCell' : sub === 'blocked' ? 'Blocked contacts' : sub === 'name' ? 'Personal information' : 'Profile & Settings'
+  const title = sub === 'iconnecto' ? 'Linked iConnecto' : sub === 'account' ? 'Account' : sub === 'delete' ? 'Delete account' : sub === 'notifications' ? 'Notifications' : sub === 'privacy' ? 'Privacy' : sub === 'policy' ? 'About iCell' : sub === 'blocked' ? 'Blocked contacts' : sub === 'personal' ? 'Personal information' : sub === 'name' ? 'Full name' : sub === 'username' ? 'Username' : sub === 'email' ? 'Email address' : sub === 'icellid' ? 'iCell ID' : 'Profile & Settings'
 
   return (
     <div className="ws">
       <header className="ws__bar">
-        <button type="button" className="icon" aria-label="Back" onClick={() => (sub ? setSub(null) : onBack())}><Icon name="back" /></button>
+        <button type="button" className="icon" aria-label="Back" onClick={() => (sub ? up() : onBack())}><Icon name="back" /></button>
         <strong>{title}</strong>
         {sub === null ? (
           <button type="button" className="icon" aria-label="Edit name" onClick={() => { setName(displayName ?? ''); setSub('name') }}><Icon name="pencil" /></button>
@@ -132,7 +134,7 @@ export function Settings({
 
           <h3 className="ws__h">Account &amp; identity</h3>
           <div className="ws__card">
-            <Item icon={User} title="Personal information" sub="Name, username and profile details" onClick={() => { setName(displayName ?? ''); setSub('name') }} />
+            <Item icon={User} title="Personal information" sub="Name, username and profile details" onClick={() => setSub('personal')} />
             <Item icon={Lock} title="Account security" sub="Email, sign out and delete account" onClick={() => setSub('account')} />
           </div>
 
@@ -179,6 +181,40 @@ export function Settings({
 
       {sub === 'delete' ? <DeleteAccount onDone={() => void disablePushForThisPhone().finally(() => void supabase.auth.signOut({ scope: 'local' }))} /> : null}
       {sub === 'notifications' ? <CallAlerts /> : null}
+      {sub === 'personal' ? (
+        <>
+          <p className="muted">Manage your iCell account details.</p>
+          <div className="pi">
+            <div className="pi__row"><span>Full name</span><button type="button" className="btn btn--small" onClick={() => { setName(displayName ?? ''); setSub('name') }}>Manage</button></div>
+            <div className="pi__row"><span>Username</span><button type="button" className="btn btn--small" onClick={() => setSub('username')}>Manage</button></div>
+            <div className="pi__row"><span>Email address</span><button type="button" className="btn btn--small" onClick={() => setSub('email')}>Manage</button></div>
+            <div className="pi__row pi__row--soon"><span>Phone number</span><em className="ws__state">Coming soon</em></div>
+            <div className="pi__row"><span>iCell ID</span><button type="button" className="btn btn--small" onClick={() => setSub('icellid')}>Manage</button></div>
+          </div>
+        </>
+      ) : null}
+      {sub === 'username' ? (
+        <div className="card">
+          <p className="card__label">Your username</p>
+          <p className="card__value">{username ? `@${username}` : '—'}</p>
+          <p className="card__small">People find you with this name. Changing it is not available yet.</p>
+        </div>
+      ) : null}
+      {sub === 'email' ? (
+        <div className="card">
+          <p className="card__label">Email</p>
+          <p className="card__value">{session.user.email}</p>
+          <p className="card__small">This is the email you sign in with. Changing it is not available yet.</p>
+        </div>
+      ) : null}
+      {sub === 'icellid' ? (
+        <div className="card">
+          <p className="card__label">Your iCell ID</p>
+          <p className="card__value" style={{ wordBreak: 'break-all' }}>{session.user.id}</p>
+          <p className="card__small">Your unique account ID. Share it only if support asks for it.</p>
+          <button type="button" className="btn btn--small" onClick={() => { void navigator.clipboard?.writeText(session.user.id).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) }).catch(() => undefined) }}>{copied ? 'Copied' : 'Copy ID'}</button>
+        </div>
+      ) : null}
       {sub === 'blocked' ? <BlockedContacts /> : null}
       {sub === 'privacy' ? <PrivacySettingsPage userId={session.user.id} onOpenPolicy={() => setSub('policy')} /> : null}
       {sub === 'policy' ? <iframe className="policy" title="Privacy policy" src="privacy.html" /> : null}

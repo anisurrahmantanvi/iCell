@@ -392,3 +392,6 @@ img, a { -webkit-user-drag: none; -webkit-touch-callout: none; }
 .ws__state { font-style: normal; font-size: 12px; color: var(--muted); flex: none; }
 .ws__state--on { color: var(--accent); }
 .ws__foot { text-align: center; color: var(--muted); font-size: 12px; margin: 20px 0 calc(var(--sab) + 12px); }
+.pi { display: grid; gap: 12px; margin-top: 12px; }
+.pi__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px 16px; font-weight: 500; }
+.pi__row--soon { opacity: .65; }
