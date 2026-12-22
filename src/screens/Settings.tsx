@@ -14,7 +14,7 @@ import { CallAlerts } from './CallAlerts'
 import { PrivacySettingsPage } from './PrivacySettings'
 import { IconnectoLinkCard } from './IconnectoLink'
 
-type Sub = 'iconnecto' | 'account' | 'delete' | 'notifications' | 'name' | 'privacy' | 'policy' | 'blocked' | 'personal' | 'username' | 'email' | 'icellid' | null
+type Sub = 'iconnecto' | 'account' | 'delete' | 'notifications' | 'name' | 'privacy' | 'policy' | 'blocked' | 'personal' | 'username' | 'email' | 'icellid' | 'password' | 'sessions' | null
 
 /** WhatsApp-style settings: profile on top, then rows. Only rows that really work are shown. */
 export function Settings({
@@ -42,7 +42,7 @@ export function Settings({
   const [photoBusy, setPhotoBusy] = useState(false)
   const [photoError, setPhotoError] = useState<string | null>(null)
   const [sub, setSub] = useState<Sub>(null)
-  const up = () => setSub(sub === 'name' || sub === 'username' || sub === 'email' || sub === 'icellid' ? 'personal' : null)
+  const up = () => setSub(sub === 'name' || sub === 'username' || sub === 'email' || sub === 'icellid' ? 'personal' : sub === 'password' || sub === 'sessions' || sub === 'delete' ? 'account' : null)
   useBackLayer(sub !== null, up)
   const [copied, setCopied] = useState(false)
   const [name, setName] = useState(displayName ?? '')
@@ -94,7 +94,7 @@ export function Settings({
     }
   }
 
-  const title = sub === 'iconnecto' ? 'Linked iConnecto' : sub === 'account' ? 'Account' : sub === 'delete' ? 'Delete account' : sub === 'notifications' ? 'Notifications' : sub === 'privacy' ? 'Privacy' : sub === 'policy' ? 'About iCell' : sub === 'blocked' ? 'Blocked contacts' : sub === 'personal' ? 'Personal information' : sub === 'name' ? 'Full name' : sub === 'username' ? 'Username' : sub === 'email' ? 'Email address' : sub === 'icellid' ? 'iCell ID' : 'Profile & Settings'
+  const title = sub === 'iconnecto' ? 'Linked iConnecto' : sub === 'account' ? 'Account security' : sub === 'password' ? 'Change password' : sub === 'sessions' ? 'Active sessions' : sub === 'delete' ? 'Delete account' : sub === 'notifications' ? 'Notifications' : sub === 'privacy' ? 'Privacy' : sub === 'policy' ? 'About iCell' : sub === 'blocked' ? 'Blocked contacts' : sub === 'personal' ? 'Personal information' : sub === 'name' ? 'Full name' : sub === 'username' ? 'Username' : sub === 'email' ? 'Email address' : sub === 'icellid' ? 'iCell ID' : 'Profile & Settings'
 
   return (
     <div className="ws">
@@ -169,15 +169,21 @@ export function Settings({
       {sub === 'iconnecto' ? <IconnectoLinkCard linkedEmail={link.email} linkedUserId={link.userId} onOpen={onOpenIconnecto} /> : null}
 
       {sub === 'account' ? (
-        <div className="settings">
-          <div className="card">
-            <p className="card__label">Email</p>
-            <p className="card__value">{session.user.email}</p>
+        <>
+          <p className="muted">Manage your iCell account security.</p>
+          <div className="pi">
+            <div className="pi__row"><span>Change password</span><button type="button" className="btn btn--small" onClick={() => setSub('password')}>Manage</button></div>
+            <div className="pi__row"><span>Active sessions</span><button type="button" className="btn btn--small" onClick={() => setSub('sessions')}>Manage</button></div>
+            <div className="pi__row pi__row--soon"><span>Two-step verification</span><em className="ws__state">Coming soon</em></div>
           </div>
-          <button type="button" className="btn" onClick={() => void disablePushForThisPhone().finally(() => void supabase.auth.signOut())}>Sign out</button>
-          <button type="button" className="btn btn--small" onClick={() => setSub('delete')}>Delete my account</button>
-        </div>
+          <div className="settings" style={{ marginTop: 20 }}>
+            <button type="button" className="btn" onClick={() => void disablePushForThisPhone().finally(() => void supabase.auth.signOut())}>Sign out</button>
+            <button type="button" className="btn btn--small" onClick={() => setSub('delete')}>Delete my account</button>
+          </div>
+        </>
       ) : null}
+      {sub === 'password' ? <ChangePassword email={session.user.email ?? ''} /> : null}
+      {sub === 'sessions' ? <ActiveSessions /> : null}
 
       {sub === 'delete' ? <DeleteAccount onDone={() => void disablePushForThisPhone().finally(() => void supabase.auth.signOut({ scope: 'local' }))} /> : null}
       {sub === 'notifications' ? <CallAlerts /> : null}
@@ -239,6 +245,64 @@ function Item({ icon: I, title, sub, onClick, soon }: { icon: LucideIcon; title:
       <span className="ws__txt"><strong>{title}</strong><small>{sub}</small></span>
       {soon ? <em className="ws__state">Coming soon</em> : <ChevronRight size={18} aria-hidden />}
     </button>
+  )
+}
+
+function ChangePassword({ email }: { email: string }) {
+  const [cur, setCur] = useState('')
+  const [pw, setPw] = useState('')
+  const [pw2, setPw2] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const bad = pw.length < 8 || pw !== pw2 || !cur
+  async function go(e: FormEvent) {
+    e.preventDefault()
+    if (busy || bad) return
+    setBusy(true)
+    setMsg(null)
+    const chk = await supabase.auth.signInWithPassword({ email, password: cur })
+    if (chk.error) { setMsg({ ok: false, text: 'Your current password is not correct.' }); setBusy(false); return }
+    const up = await supabase.auth.updateUser({ password: pw })
+    setBusy(false)
+    if (up.error) { setMsg({ ok: false, text: errorMessage(up.error) }); return }
+    setCur(''); setPw(''); setPw2('')
+    setMsg({ ok: true, text: 'Password changed.' })
+  }
+  return (
+    <form className="card" onSubmit={(e) => void go(e)}>
+      <label className="card__small">Current password
+        <input type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} />
+      </label>
+      <label className="card__small">New password (at least 8 characters)
+        <input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
+      </label>
+      <label className="card__small">Repeat new password
+        <input type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
+      </label>
+      {pw2 && pw !== pw2 ? <p role="alert" className="notice">The two new passwords are different.</p> : null}
+      {msg ? <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'muted' : 'notice'}>{msg.text}</p> : null}
+      <button type="submit" className="btn btn--primary btn--small" disabled={busy || bad}>{busy ? 'Saving…' : 'Change password'}</button>
+    </form>
+  )
+}
+
+function ActiveSessions() {
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  async function out() {
+    setBusy(true)
+    setMsg(null)
+    const { error } = await supabase.auth.signOut({ scope: 'others' })
+    setBusy(false)
+    setMsg(error ? { ok: false, text: errorMessage(error) } : { ok: true, text: 'Signed out of all your other devices. This phone stays signed in.' })
+  }
+  return (
+    <div className="card">
+      <p className="card__label">Other devices</p>
+      <p className="card__small">If you signed in on a phone or browser you no longer use, sign it out here. This phone stays signed in.</p>
+      {msg ? <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'muted' : 'notice'}>{msg.text}</p> : null}
+      <button type="button" className="btn btn--small" disabled={busy} onClick={() => void out()}>{busy ? 'Signing out…' : 'Sign out other devices'}</button>
+    </div>
   )
 }
 
