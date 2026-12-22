@@ -2,6 +2,8 @@ import { useRef, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Face } from '@/components/Face'
 import { Icon } from '@/components/Icon'
+import { User, Lock, ShieldCheck, Ban, Bell, Phone, Palette, Globe, Database, CircleHelp, Info, ChevronRight, Camera, Pencil, BadgeCheck, type LucideIcon } from 'lucide-react'
+import { BlockedContacts } from './BlockedContacts'
 import { disablePushForThisPhone } from '@/lib/push'
 import { errorMessage, supabase } from '@/lib/supabase'
 import type { IcLink } from '@/lib/iconnecto'
@@ -12,7 +14,7 @@ import { CallAlerts } from './CallAlerts'
 import { PrivacySettingsPage } from './PrivacySettings'
 import { IconnectoLinkCard } from './IconnectoLink'
 
-type Sub = 'iconnecto' | 'account' | 'delete' | 'notifications' | 'name' | 'privacy' | 'policy' | null
+type Sub = 'iconnecto' | 'account' | 'delete' | 'notifications' | 'name' | 'privacy' | 'policy' | 'blocked' | null
 
 /** WhatsApp-style settings: profile on top, then rows. Only rows that really work are shown. */
 export function Settings({
@@ -90,7 +92,7 @@ export function Settings({
     }
   }
 
-  const title = sub === 'iconnecto' ? 'Linked iConnecto' : sub === 'account' ? 'Account' : sub === 'delete' ? 'Delete account' : sub === 'notifications' ? 'Notifications' : sub === 'privacy' ? 'Privacy' : sub === 'policy' ? 'Privacy policy' : sub === 'name' ? 'Edit name' : 'Settings'
+  const title = sub === 'iconnecto' ? 'Linked iConnecto' : sub === 'account' ? 'Account' : sub === 'delete' ? 'Delete account' : sub === 'notifications' ? 'Notifications' : sub === 'privacy' ? 'Privacy' : sub === 'policy' ? 'About iCell' : sub === 'blocked' ? 'Blocked contacts' : sub === 'name' ? 'Personal information' : 'Profile & Settings'
 
   return (
     <div className="ws">
@@ -107,40 +109,58 @@ export function Settings({
           <div className="ws__profile">
             <button type="button" className="ws__avatar" aria-label="Change profile photo" disabled={photoBusy} onClick={() => fileRef.current?.click()}>
               <Face person={person} size="large" />
+              <span className="ws__cam"><Camera size={16} aria-hidden /></span>
             </button>
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => void pickPhoto(e.target.files?.[0])} />
             {photoBusy ? <p className="muted">Saving photo…</p> : null}
             {photoError ? <p role="alert" className="notice">{photoError}</p> : null}
             {avatarUrl && !photoBusy ? <button type="button" className="btn btn--small" onClick={() => void dropPhoto()}>Remove photo</button> : null}
-            <p className="ws__name">{shownName}</p>
+            <p className="ws__name">{shownName}{link.email ? <BadgeCheck className="ws__tick" size={22} aria-label="Linked to iConnecto" /> : null}</p>
             {username ? <p className="ws__user">@{username}</p> : null}
+            <button type="button" className="btn btn--small ws__edit" onClick={() => { setName(displayName ?? ''); setSub('name') }}>Edit profile <Pencil size={14} aria-hidden /></button>
           </div>
-          <ul className="ws__rows">
-            <li>
-              <button type="button" className="ws__row" onClick={() => setSub('iconnecto')}>
-                <Icon name="link" />
-                <span><strong>Linked iConnecto</strong><small>{link.email ? `Linked as ${link.email}` : 'Not linked. Link your iConnecto account'}</small></span>
-              </button>
-            </li>
-            <li>
-              <button type="button" className="ws__row" onClick={() => setSub('privacy')}>
-                <Icon name="lock" />
-                <span><strong>Privacy</strong><small>Last seen, online status, message requests</small></span>
-              </button>
-            </li>
-            <li>
-              <button type="button" className="ws__row" onClick={() => setSub('account')}>
-                <Icon name="key" />
-                <span><strong>Account</strong><small>Email, sign out</small></span>
-              </button>
-            </li>
-            <li>
-              <button type="button" className="ws__row" onClick={() => setSub('notifications')}>
-                <Icon name="bell" />
-                <span><strong>Notifications</strong><small>Incoming call alerts</small></span>
-              </button>
-            </li>
-          </ul>
+
+          <h3 className="ws__h">Connected account</h3>
+          <div className="ws__card">
+            <button type="button" className="ws__item" onClick={() => setSub('iconnecto')}>
+              <span className="ws__ic ws__ic--ic">iC</span>
+              <span className="ws__txt"><strong>Linked iConnecto</strong><small>{link.email ?? 'Not linked yet'}</small></span>
+              <em className={link.email ? 'ws__state ws__state--on' : 'ws__state'}>{link.email ? 'Connected' : 'Link'}</em>
+              <ChevronRight size={18} aria-hidden />
+            </button>
+          </div>
+
+          <h3 className="ws__h">Account &amp; identity</h3>
+          <div className="ws__card">
+            <Item icon={User} title="Personal information" sub="Name, username and profile details" onClick={() => { setName(displayName ?? ''); setSub('name') }} />
+            <Item icon={Lock} title="Account security" sub="Email, sign out and delete account" onClick={() => setSub('account')} />
+          </div>
+
+          <h3 className="ws__h">Privacy &amp; security</h3>
+          <div className="ws__card">
+            <Item icon={ShieldCheck} title="Privacy settings" sub="Last seen, online status, message requests" onClick={() => setSub('privacy')} />
+            <Item icon={Ban} title="Blocked contacts" sub="Manage blocked users" onClick={() => setSub('blocked')} />
+          </div>
+
+          <h3 className="ws__h">Communication</h3>
+          <div className="ws__card">
+            <Item icon={Bell} title="Notifications" sub="Incoming call alerts" onClick={() => setSub('notifications')} />
+            <Item icon={Phone} title="Calling preferences" sub="Voice and video call settings" soon />
+          </div>
+
+          <h3 className="ws__h">App preferences</h3>
+          <div className="ws__card">
+            <Item icon={Palette} title="Appearance" sub="Light, dark and system theme" soon />
+            <Item icon={Globe} title="Language" sub="App language" soon />
+            <Item icon={Database} title="Storage &amp; data" sub="Storage usage and data saver" soon />
+          </div>
+
+          <h3 className="ws__h">Support</h3>
+          <div className="ws__card">
+            <Item icon={CircleHelp} title="Help &amp; support" sub="FAQs and contact support" soon />
+            <Item icon={Info} title="About iCell" sub="Privacy policy and legal information" onClick={() => setSub('policy')} />
+          </div>
+          <p className="ws__foot">iCell</p>
         </>
       ) : null}
 
@@ -159,6 +179,7 @@ export function Settings({
 
       {sub === 'delete' ? <DeleteAccount onDone={() => void disablePushForThisPhone().finally(() => void supabase.auth.signOut({ scope: 'local' }))} /> : null}
       {sub === 'notifications' ? <CallAlerts /> : null}
+      {sub === 'blocked' ? <BlockedContacts /> : null}
       {sub === 'privacy' ? <PrivacySettingsPage userId={session.user.id} onOpenPolicy={() => setSub('policy')} /> : null}
       {sub === 'policy' ? <iframe className="policy" title="Privacy policy" src="privacy.html" /> : null}
 
@@ -172,6 +193,16 @@ export function Settings({
         </form>
       ) : null}
     </div>
+  )
+}
+
+function Item({ icon: I, title, sub, onClick, soon }: { icon: LucideIcon; title: string; sub: string; onClick?: () => void; soon?: boolean }) {
+  return (
+    <button type="button" className="ws__item" disabled={soon} onClick={onClick}>
+      <span className="ws__ic"><I size={20} aria-hidden /></span>
+      <span className="ws__txt"><strong>{title}</strong><small>{sub}</small></span>
+      {soon ? <em className="ws__state">Coming soon</em> : <ChevronRight size={18} aria-hidden />}
+    </button>
   )
 }
 
