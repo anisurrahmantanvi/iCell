@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Face } from '@/components/Face'
 import { RING_WINDOW_MS } from '@/hooks/useCall'
 import { startRing, stopRing } from '@/lib/ring'
-import { getCall, setCallStatus, subscribeCallStatus, subscribeIncomingCalls } from '@/services/calls'
-import { getPerson, personName, type Person } from '@/services/contacts'
+import { backendFor, type CallRoute } from '@/services/callBackend'
+import { personName, type Person } from '@/services/contacts'
 import type { CallSession } from '@/types'
 
 interface Incoming {
@@ -18,16 +18,19 @@ interface Incoming {
  */
 export function IncomingCall({
   myId,
+  route = 'icell',
   busy,
   pushedCallId,
   onAnswer,
 }: {
   myId: string
+  route?: CallRoute
   busy: boolean
   /** A call whose notification was tapped: show its sheet even though the realtime message was missed. */
   pushedCallId: string | null
   onAnswer: (callId: string) => void
 }) {
+  const be = backendFor(route)
   const [incoming, setIncoming] = useState<Incoming | null>(null)
   const busyRef = useRef(busy)
 
@@ -36,13 +39,13 @@ export function IncomingCall({
   }, [busy])
 
   useEffect(() => {
-    return subscribeIncomingCalls(myId, (call) => {
+    return be.subscribeIncoming(myId, (call) => {
       // Already in a call: tell the caller we are busy instead of ringing.
       if (busyRef.current) {
-        void setCallStatus(call.id, 'declined').catch(() => undefined)
+        void be.setStatus(call.id, 'declined').catch(() => undefined)
         return
       }
-      void getPerson(call.caller_id)
+      void be.getPeer(call.caller_id)
         .catch(() => null)
         .then((caller) => setIncoming({ call, caller }))
     })
@@ -51,11 +54,11 @@ export function IncomingCall({
   useEffect(() => {
     if (!pushedCallId) return
     let off = false
-    void getCall(pushedCallId)
+    void be.getCall(pushedCallId)
       .then(async (call) => {
         if (off || !call || call.callee_id !== myId || call.status !== 'ringing') return
         if (Date.now() - new Date(call.created_at).getTime() > RING_WINDOW_MS) return
-        const caller = await getPerson(call.caller_id).catch(() => null)
+        const caller = await be.getPeer(call.caller_id).catch(() => null)
         if (!off) setIncoming({ call, caller })
       })
       .catch(() => undefined)
@@ -69,7 +72,7 @@ export function IncomingCall({
   // Ring, and stop when the caller hangs up first or nobody answers in time.
   useEffect(() => {
     if (!callId) return
-    const off = subscribeCallStatus(callId, (c) => {
+    const off = be.subscribeStatus(callId, (c) => {
       if (c.status !== 'ringing') setIncoming(null)
     })
     const t = window.setTimeout(() => setIncoming(null), RING_WINDOW_MS)
@@ -98,7 +101,7 @@ export function IncomingCall({
           onClick={() => {
             const id = incoming.call.id
             setIncoming(null)
-            void setCallStatus(id, 'declined').catch(() => undefined)
+            void be.setStatus(id, 'declined').catch(() => undefined)
           }}
         >
           Decline

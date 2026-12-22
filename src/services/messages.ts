@@ -137,7 +137,7 @@ export function icellThread(myId: string, otherId: string): Thread {
     },
     async upload(blob, name, once) {
       const path = `${myId}/${otherId}/${once ? 'once-' : ''}${crypto.randomUUID()}.${extOf(name, blob.type)}`
-      const { error } = await supabase.storage.from('chat-media').upload(path, blob, { contentType: (blob.type || 'image/jpeg').split(';')[0], upsert: false })
+      const { error } = await supabase.storage.from('chat-media').upload(path, blob, { contentType: (blob.type || 'application/octet-stream').split(';')[0], upsert: false })
       if (error) throw new Error(error.message)
       return path
     },
@@ -188,7 +188,7 @@ export function iconnectoThread(otherId: string): Thread {
       const me = (await ic.auth.getUser()).data.user?.id
       if (!me) throw new Error('Link iConnecto first.')
       const path = `${await chat()}/${me}/${once ? 'once-' : ''}${crypto.randomUUID()}.${extOf(name, blob.type)}`
-      const { error } = await ic.storage.from('chat-media').upload(path, blob, { contentType: (blob.type || 'image/jpeg').split(';')[0], upsert: false })
+      const { error } = await ic.storage.from('chat-media').upload(path, blob, { contentType: (blob.type || 'application/octet-stream').split(';')[0], upsert: false })
       if (error) throw new Error(error.message)
       return path
     },

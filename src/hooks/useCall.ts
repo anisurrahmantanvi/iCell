@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { CallEngine, classifyMediaError, type MediaError } from '@/lib/webrtc'
 import { loadIceServers } from '@/lib/ice'
 import { errorMessage } from '@/lib/supabase'
-import { fetchSignals, getCall, sendSignal, setCallStatus, subscribeCallStatus, subscribeSignals, type CallSignal } from '@/services/calls'
-import { getPerson, type Person } from '@/services/contacts'
+import type { CallSignal } from '@/services/calls'
+import type { CallBackend } from '@/services/callBackend'
+import type { Person } from '@/services/contacts'
 import type { CallSession, CallStatus } from '@/types'
 
 /**
@@ -38,7 +39,9 @@ export interface CallApi {
 
 interface Options {
   callId: string
+  /** My id in the database this call lives in (iCell id, or the linked iConnecto id). */
   myId: string
+  backend: CallBackend
 }
 
 /** How long a call may ring before the caller gives up. Must match the incoming-call sheet's timeout. */
@@ -67,7 +70,8 @@ const CONNECTION_MESSAGE =
  * the call row's status in step. Everything that can go wrong ends in the "error" or "ended" phase with a message;
  * nothing is ever reported as connected unless the peer connection really is.
  */
-export function useCall({ callId, myId }: Options): CallApi {
+export function useCall({ callId, myId, backend }: Options): CallApi {
+  const be = backend
   const [phase, setPhaseState] = useState<CallPhase>('loading')
   const [call, setCall] = useState<CallSession | null>(null)
   const [peer, setPeer] = useState<Person | null>(null)
@@ -151,8 +155,8 @@ export function useCall({ callId, myId }: Options): CallApi {
           .catch(() => undefined)
       }
       // Subscribe first, then fetch what was stored before we arrived; the `seen` set removes the overlap.
-      unsubs.current.push(subscribeSignals(session.id, handle))
-      void fetchSignals(session.id)
+      unsubs.current.push(be.subscribeSignals(session.id, handle))
+      void be.fetchSignals(session.id)
         .then((rows) => rows.forEach(handle))
         .catch(() => undefined)
     },
@@ -168,7 +172,7 @@ export function useCall({ callId, myId }: Options): CallApi {
         onRemoteStream: (s) => setRemoteStream(new MediaStream(s.getTracks())),
         onLocalStream: (s) => setLocalStream(s),
         onSignal: (kind, payload) => {
-          void sendSignal(session.id, kind, payload).catch(() => undefined)
+          void be.sendSignal(session.id, kind, payload).catch(() => undefined)
         },
         onState: (s) => {
           if (finished.current) return
@@ -178,7 +182,7 @@ export function useCall({ callId, myId }: Options): CallApi {
           } else if (s === 'connecting') {
             if (phaseRef.current !== 'connected' && callRef.current?.status === 'accepted') setPhase('connecting')
           } else if (s === 'failed') {
-            void setCallStatus(session.id, 'failed').catch(() => undefined)
+            void be.setStatus(session.id, 'failed').catch(() => undefined)
             fail({ kind: 'connection', message: CONNECTION_MESSAGE })
           }
         },
@@ -191,7 +195,7 @@ export function useCall({ callId, myId }: Options): CallApi {
         if (engine.current !== eng) return // superseded (screen closed)
         const kind: MediaError = (e as { name?: string } | null)?.name === 'NotSupported' ? 'unsupported' : classifyMediaError(e)
         // We never got the microphone, so this call cannot proceed: tell the other side right away.
-        void setCallStatus(session.id, role === 'caller' ? 'cancelled' : 'declined').catch(() => undefined)
+        void be.setStatus(session.id, role === 'caller' ? 'cancelled' : 'declined').catch(() => undefined)
         fail({ kind, message: MEDIA_MESSAGES[kind] })
         return
       }
@@ -203,12 +207,12 @@ export function useCall({ callId, myId }: Options): CallApi {
         else setPhase('ringing')
         ringTimer.current = window.setTimeout(() => {
           if (finished.current || callRef.current?.status !== 'ringing') return
-          void setCallStatus(session.id, 'missed').catch(() => undefined)
+          void be.setStatus(session.id, 'missed').catch(() => undefined)
           finish('No answer')
         }, RING_WINDOW_MS)
       } else {
         try {
-          await setCallStatus(session.id, 'accepted')
+          await be.setStatus(session.id, 'accepted')
         } catch {
           if (engine.current !== eng) return
           // Most likely the caller hung up while we were allowing microphone access.
@@ -239,7 +243,7 @@ export function useCall({ callId, myId }: Options): CallApi {
 
     void (async () => {
       try {
-        const session = await getCall(callId)
+        const session = await be.getCall(callId)
         if (cancelled) return
         if (!session || (session.caller_id !== myId && session.callee_id !== myId)) {
           fail({ kind: 'generic', message: 'This call doesn’t exist, or you aren’t part of it.' })
@@ -250,7 +254,7 @@ export function useCall({ callId, myId }: Options): CallApi {
 
         const isCaller = session.caller_id === myId
         const otherId = isCaller ? session.callee_id : session.caller_id
-        void getPerson(otherId)
+        void be.getPeer(otherId)
           .then((p) => {
             if (!cancelled && p) setPeer(p)
           })
@@ -262,19 +266,19 @@ export function useCall({ callId, myId }: Options): CallApi {
         }
         if (session.status === 'accepted') {
           // The screen was reloaded mid-call. Audio cannot be resumed, so close the call cleanly.
-          void setCallStatus(session.id, 'ended').catch(() => undefined)
+          void be.setStatus(session.id, 'ended').catch(() => undefined)
           finish('This call was interrupted. Start a new call to continue.')
           return
         }
         if (Date.now() - new Date(session.created_at).getTime() > RING_WINDOW_MS) {
-          if (isCaller) void setCallStatus(session.id, 'missed').catch(() => undefined)
+          if (isCaller) void be.setStatus(session.id, 'missed').catch(() => undefined)
           finish(isCaller ? 'No answer' : 'This call has expired')
           return
         }
 
         // Follow status changes made by the other side (answered, declined, hung up).
         unsubs.current.push(
-          subscribeCallStatus(session.id, (c) => {
+          be.subscribeStatus(session.id, (c) => {
             callRef.current = c
             setCall(c)
             if (finished.current) return
@@ -303,10 +307,10 @@ export function useCall({ callId, myId }: Options): CallApi {
         window.setTimeout(() => {
           if (mounted.current) return
           if (live.status === 'ringing') {
-            void setCallStatus(live.id, live.caller_id === myId ? 'cancelled' : 'declined').catch(() => undefined)
+            void be.setStatus(live.id, live.caller_id === myId ? 'cancelled' : 'declined').catch(() => undefined)
           } else if (live.status === 'accepted') {
-            void sendSignal(live.id, 'hangup', {}).catch(() => undefined)
-            void setCallStatus(live.id, 'ended').catch(() => undefined)
+            void be.sendSignal(live.id, 'hangup', {}).catch(() => undefined)
+            void be.setStatus(live.id, 'ended').catch(() => undefined)
           }
         }, 0)
       }
@@ -338,10 +342,10 @@ export function useCall({ callId, myId }: Options): CallApi {
         if (c.status === 'ringing') {
           const asCaller = c.caller_id === myId
           reason = asCaller ? 'Call cancelled' : 'Call declined'
-          await setCallStatus(c.id, asCaller ? 'cancelled' : 'declined')
+          await be.setStatus(c.id, asCaller ? 'cancelled' : 'declined')
         } else if (c.status === 'accepted') {
-          await sendSignal(c.id, 'hangup', {}).catch(() => undefined)
-          await setCallStatus(c.id, 'ended')
+          await be.sendSignal(c.id, 'hangup', {}).catch(() => undefined)
+          await be.setStatus(c.id, 'ended')
         }
       } catch {
         // The other side finds out through the hangup signal or when the ring window runs out.

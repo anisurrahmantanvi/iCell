@@ -9,7 +9,7 @@ import { useBackLayer } from '@/lib/backstack'
 import { Face } from '@/components/Face'
 import { MessageBody } from '@/components/AttBubble'
 import { PreviewLine } from '@/components/AttIcon'
-import { Camera, Eye, Image as ImageIcon, MapPin, Navigation, Plus, Video, X } from 'lucide-react'
+import { Camera, Eye, FileText, Image as ImageIcon, MapPin, Navigation, Plus, Video, X } from 'lucide-react'
 import { Icon } from '@/components/Icon'
 import { getIcPresence, getPresence, presenceText, type Presence } from '@/services/presence'
 import { searchMessages, type MessageHit } from '@/services/search'
@@ -196,7 +196,11 @@ function SourceBox({ route }: { route: Route }) {
   return route === 'iconnecto' ? <span className="wa-src wa-src--ic" title="iConnecto chat"><Icon name="ic" /></span> : null
 }
 
-export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId: string; icId: string | null; route: Route; person: Person; onBack: () => void; onCall: (p: Person, video?: boolean) => void }) {
+/** Kinds of file a chat accepts (the same list in both iCell and iConnecto storage). */
+const FILE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/ogg', 'audio/webm', 'audio/wav', 'audio/x-m4a', 'video/webm', 'application/pdf', 'text/plain', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/zip']
+const MIME_BY_EXT: Record<string, string> = { pdf: 'application/pdf', txt: 'text/plain', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', zip: 'application/zip', mp3: 'audio/mpeg', m4a: 'audio/x-m4a', wav: 'audio/wav', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }
+
+export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId: string; icId: string | null; route: Route; person: Person; onBack: () => void; onCall: (p: Person, video?: boolean, route?: Route) => void }) {
   const selfId = route === 'iconnecto' ? icId ?? myId : myId
   const [msgs, setMsgs] = useState<ChatMessage[] | null>(null)
   const [text, setText] = useState('')
@@ -222,6 +226,7 @@ export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId
   const photoRef = useRef<HTMLInputElement | null>(null)
   const onceRef = useRef<HTMLInputElement | null>(null)
   const cameraRef = useRef<HTMLInputElement | null>(null)
+  const fileRef = useRef<HTMLInputElement | null>(null)
   const [draft, setDraft] = useState<{ file: File; url: string; once: boolean; caption: string } | null>(null)
   useBackLayer(draft !== null, () => setDraft(null))
   useEffect(() => () => { if (draft) URL.revokeObjectURL(draft.url) }, [draft])
@@ -341,6 +346,24 @@ export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId
     }
   }
 
+  async function sendFile(file: File | undefined) {
+    setSheet(false)
+    if (!file) return
+    setError(null)
+    const type = file.type || MIME_BY_EXT[(/\.([a-z0-9]+)$/i.exec(file.name)?.[1] ?? '').toLowerCase()] || ''
+    if (!FILE_TYPES.includes(type)) return setError('This kind of file cannot be sent. You can send PDF, Word, Excel, PowerPoint, text, zip, audio and photos.')
+    if (file.size > MAX_UPLOAD) return setError('This file is bigger than 10 MB.')
+    setSending(true)
+    try {
+      const path = await api!.upload(new Blob([file], { type }), file.name, false)
+      await sendBody(encodeAtt({ k: type.startsWith('image/') ? 'image' : 'file', p: path, n: file.name.slice(0, 60), s: file.size }))
+    } catch (err) {
+      sendError(err)
+    } finally {
+      setSending(false)
+    }
+  }
+
   async function sendHere() {
     setSheet(false)
     setError(null)
@@ -370,7 +393,7 @@ export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId
     }
   }
 
-  if (profile) return <Profile person={person} route={route} msgs={msgs ?? []} onBack={() => setProfile(false)} onCall={onCall} />
+  if (profile) return <Profile person={person} route={route} msgs={msgs ?? []} onBack={() => setProfile(false)} onCall={(p, v) => onCall(p, v, route)} />
 
   return (
     <div className="thread">
@@ -383,10 +406,10 @@ export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId
             <span className={presence?.online ? 'ws__online' : 'muted'}>{presenceText(presence) ?? `@${person.username}${route === 'iconnecto' ? ' · iConnecto' : ''}`}</span>
           </span>
         </button>
-        {route === 'icell' && !iBlock ? (
+        {(route === 'iconnecto' || !iBlock) ? (
           <>
-            <button type="button" className="btn btn--small" aria-label="Video call" onClick={() => onCall(person, true)}><Video size={18} aria-hidden /></button>
-            <button type="button" className="btn btn--small btn--primary" onClick={() => onCall(person)}>Call</button>
+            <button type="button" className="btn btn--small" aria-label="Video call" onClick={() => onCall(person, true, route)}><Video size={18} aria-hidden /></button>
+            <button type="button" className="btn btn--small btn--primary" onClick={() => onCall(person, false, route)}>Call</button>
           </>
         ) : null}
       </div>
@@ -417,6 +440,7 @@ export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId
       )}
       <input ref={photoRef} type="file" accept="image/*" hidden onChange={(e) => { openDraft(e.target.files?.[0], false); e.target.value = '' }} />
       <input ref={onceRef} type="file" accept="image/*" hidden onChange={(e) => { openDraft(e.target.files?.[0], true); e.target.value = '' }} />
+      <input ref={fileRef} type="file" hidden onChange={(e) => { void sendFile(e.target.files?.[0]); e.target.value = '' }} />
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { openDraft(e.target.files?.[0], false); e.target.value = '' }} />
       {draft ? (
         <div className="draft" role="dialog" aria-label="Send photo">
@@ -439,6 +463,7 @@ export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId
                   <button type="button" className="sheet__tile" onClick={() => photoRef.current?.click()}><span><ImageIcon size={22} aria-hidden /></span>Gallery</button>
                   <button type="button" className="sheet__tile" onClick={() => onceRef.current?.click()}><span><Eye size={22} aria-hidden /></span>View once</button>
                   <button type="button" className="sheet__tile" onClick={() => cameraRef.current?.click()}><span><Camera size={22} aria-hidden /></span>Camera</button>
+                  <button type="button" className="sheet__tile" onClick={() => fileRef.current?.click()}><span><FileText size={22} aria-hidden /></span>File</button>
                   <button type="button" className="sheet__tile" onClick={() => void sendHere()}><span><MapPin size={22} aria-hidden /></span>Location</button>
                   {route === 'icell' ? <button type="button" className="sheet__tile" onClick={() => setLiveSheet(true)}><span><Navigation size={22} aria-hidden /></span>Live location</button> : null}
                 </div>

@@ -77,8 +77,8 @@ export function Profile({ person, route, msgs, onBack, onCall }: { person: Perso
       {error ? <p role="alert" className="notice">{error}</p> : null}
       <div className="prof__btns">
         <button type="button" className="btn btn--primary" onClick={onBack}>Message</button>
-        {route === 'icell' ? <button type="button" className="btn" onClick={() => { onBack(); onCall(person) }}>Call</button> : null}
-        {route === 'icell' ? <button type="button" className="btn" onClick={() => { onBack(); onCall(person, true) }}>Video</button> : null}
+        <button type="button" className="btn" onClick={() => { onBack(); onCall(person) }}>Call</button>
+        <button type="button" className="btn" onClick={() => { onBack(); onCall(person, true) }}>Video</button>
       </div>
       <MediaBoard msgs={msgs} route={route} />
       {route === 'icell' && inContacts !== null ? (

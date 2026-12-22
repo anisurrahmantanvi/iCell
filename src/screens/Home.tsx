@@ -19,6 +19,7 @@ import { Settings } from './Settings'
 import { Groups } from './Groups'
 import { useBackLayer } from '@/lib/backstack'
 import { IncomingCall } from './IncomingCall'
+import { iconnectoBackend, type CallRoute } from '@/services/callBackend'
 import { SupportHost, joinSupport } from './Support'
 import { requestSession } from '@/services/support'
 
@@ -42,8 +43,9 @@ export function Home({ session }: { session: Session }) {
   const [tab, setTab] = useState<Tab>('chats')
   const [me, setMe] = useState<Me | null>(null)
   const [activeCall, setActiveCallRaw] = useState<string | null>(null)
+  const [activeRoute, setActiveRoute] = useState<CallRoute>('icell')
   const [callMin, setCallMin] = useState(false)
-  const setActiveCall = useCallback((id: string | null) => { setCallMin(false); setActiveCallRaw(id) }, [])
+  const setActiveCall = useCallback((id: string | null, route: CallRoute = 'icell') => { setCallMin(false); setActiveRoute(route); setActiveCallRaw(id) }, [])
   const [notice, setNotice] = useState<string | null>(null)
   const [pushedCallId, setPushedCallId] = useState<string | null>(null)
   const myId = session.user.id
@@ -128,9 +130,14 @@ export function Home({ session }: { session: Session }) {
     return () => window.removeEventListener('icell-call', read)
   }, [])
 
-  const startCall = useCallback(async (person: Person, video = false) => {
+  const startCall = useCallback(async (person: Person, video = false, route: CallRoute = 'icell') => {
     setNotice(null)
     try {
+      if (route === 'iconnecto') {
+        const c = await iconnectoBackend.create(person.id, video)
+        setActiveCall(c.id, 'iconnecto')
+        return
+      }
       const call = await createCall(person.id, video ? 'video' : 'voice')
       if (call.status === 'request') setNotice('They do not have you in their contacts yet, so the call did not ring. They got a call request and can accept it.')
       else setActiveCall(call.id)
@@ -193,7 +200,7 @@ export function Home({ session }: { session: Session }) {
             route={chatWith.route}
             person={chatWith.person}
             onBack={() => { setChatWith(null); loadRequests() }}
-            onCall={(p, v) => void startCall(p, v)}
+            onCall={(p, v, r) => void startCall(p, v, r)}
           />
         ) : null}
         {requestsOpen && !chatWith ? (
@@ -275,8 +282,9 @@ export function Home({ session }: { session: Session }) {
       ) : null}
 
       <SupportHost myId={myId} inCall={activeCall !== null} onCall={(p, v) => void startCall(p, v)} />
-      <IncomingCall myId={myId} busy={activeCall !== null} pushedCallId={pushedCallId} onAnswer={setActiveCall} />
-      {activeCall ? <ActiveCall callId={activeCall} myId={myId} minimized={callMin} onMinimize={() => setCallMin(true)} onRestore={() => setCallMin(false)} onClose={() => { setActiveCall(null); setCallsVersion((v) => v + 1) }} onHelp={async (p) => { joinSupport(await requestSession(p.id, { view: true, minutes: 15 })) }} /> : null}
+      <IncomingCall myId={myId} busy={activeCall !== null} pushedCallId={pushedCallId} onAnswer={(id) => setActiveCall(id)} />
+      {link.userId ? <IncomingCall key={link.userId} route="iconnecto" myId={link.userId} busy={activeCall !== null} pushedCallId={null} onAnswer={(id) => setActiveCall(id, 'iconnecto')} /> : null}
+      {activeCall ? <ActiveCall callId={activeCall} myId={activeRoute === 'iconnecto' ? (link.userId ?? myId) : myId} route={activeRoute} minimized={callMin} onMinimize={() => setCallMin(true)} onRestore={() => setCallMin(false)} onClose={() => { setActiveCall(null); setCallsVersion((v) => v + 1) }} onHelp={async (p) => { joinSupport(await requestSession(p.id, { view: true, minutes: 15 })) }} /> : null}
     </div>
   )
 }
