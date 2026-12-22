@@ -52,6 +52,37 @@ export function PrivacySettingsPage({ userId, part }: { userId: string; part: 'l
 
   if (part === 'requests') {
     return (
+      <div className="card">
+        <p className="card__value">Message requests</p>
+        <p className="card__small">When someone who is not in your contacts writes to you, the chat waits in Message requests until you accept, reply or delete it. Always on.</p>
+      </div>
+    )
+  }
+  if (!s) return <p className="muted">Loading…</p>
+  return (
+    <div className="settings">
+      {error ? <p role="alert" className="notice">{error}</p> : null}
+      <Switch
+        title="Show last seen"
+        hint="When off, nobody can see when you were last in iCell."
+        on={s.last_seen !== 'nobody'}
+        onChange={(on) => void change({ ...s, last_seen: on ? 'everyone' : 'nobody' })}
+      />
+      {s.last_seen !== 'nobody' ? (
+        <Choice<LastSeenWho>
+          title="Who sees my last seen"
+          hint="Choose the audience."
+          value={s.last_seen}
+          options={[{ v: 'everyone', label: 'Everyone' }, { v: 'contacts', label: 'My contacts' }]}
+          onChange={(v) => void change({ ...s, last_seen: v })}
+        />
+      ) : null}
+      <Switch
+        title="Show online status"
+        hint="When off, nobody sees the green “online” mark next to you."
+        on={s.online !== 'off'}
+        onChange={(on) => void change({ ...s, online: on ? 'everyone' : 'off' })}
+      />
     </div>
   )
 }
