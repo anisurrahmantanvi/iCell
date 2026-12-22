@@ -1,3 +1,4 @@
+import { getCallPrefs, videoSize } from './callPrefs'
 export type EngineState = 'idle' | 'getting-media' | 'connecting' | 'connected' | 'failed' | 'closed'
 export type MediaError = 'permission-denied' | 'no-device' | 'unsupported' | 'unknown'
 
@@ -38,7 +39,10 @@ export class CallEngine {
       throw Object.assign(new Error('Calling is not supported here.'), { name: 'NotSupported' })
     }
     this.h.onState('getting-media')
-    this.local = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: video ? { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } : false })
+    const pf = getCallPrefs()
+    const vs = videoSize(pf.quality)
+    this.facing = pf.frontCamera ? 'user' : 'environment'
+    this.local = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: pf.echo, noiseSuppression: pf.noise }, video: video ? { facingMode: this.facing, width: { ideal: vs.width }, height: { ideal: vs.height }, frameRate: { ideal: vs.frameRate } } : false })
     if (video) this.h.onLocalStream?.(this.local)
     if (this.closed) {
       this.local.getTracks().forEach((t) => t.stop())

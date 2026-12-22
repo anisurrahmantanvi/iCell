@@ -13,6 +13,8 @@ import { useBackLayer } from '@/lib/backstack'
 import { useI18n, tr, LANGS, setLang } from '@/lib/i18n'
 import { getTheme, setTheme, type ThemeChoice } from '@/lib/theme'
 import { StorageData } from './StorageData'
+import { CallSettings } from './CallSettings'
+import { TwoStep } from './TwoStep'
 import { SupportInbox } from './SupportInbox'
 import { contactSupport, isSupportAgent } from '@/services/helpdesk'
 import type { Person } from '@/services/contacts'
@@ -20,7 +22,7 @@ import { CallAlerts } from './CallAlerts'
 import { PrivacySettingsPage } from './PrivacySettings'
 import { IconnectoLinkCard } from './IconnectoLink'
 
-type Sub = 'iconnecto' | 'account' | 'delete' | 'notifications' | 'name' | 'privacy' | 'policy' | 'blocked' | 'personal' | 'username' | 'email' | 'icellid' | 'password' | 'sessions' | 'privlast' | 'privreq' | 'blockedlist' | 'callalerts' | 'calling' | 'callperms' | 'appearance' | 'language' | 'storage' | 'help' | 'faq' | 'inbox' | null
+type Sub = 'iconnecto' | 'account' | 'delete' | 'notifications' | 'name' | 'privacy' | 'policy' | 'blocked' | 'personal' | 'username' | 'email' | 'icellid' | 'password' | 'sessions' | 'privlast' | 'privreq' | 'blockedlist' | 'callalerts' | 'calling' | 'callperms' | 'appearance' | 'language' | 'storage' | 'help' | 'faq' | 'inbox' | 'privcalls' | 'voiceset' | 'videoset' | 'twostep' | null
 
 /** WhatsApp-style settings: profile on top, then rows. Only rows that really work are shown. */
 export function Settings({
@@ -69,7 +71,7 @@ export function Settings({
   const [photoBusy, setPhotoBusy] = useState(false)
   const [photoError, setPhotoError] = useState<string | null>(null)
   const [sub, setSub] = useState<Sub>(null)
-  const up = () => setSub(sub === 'name' || sub === 'username' || sub === 'email' || sub === 'icellid' ? 'personal' : sub === 'password' || sub === 'sessions' || sub === 'delete' ? 'account' : sub === 'privlast' || sub === 'privreq' ? 'privacy' : sub === 'blockedlist' ? 'blocked' : sub === 'callalerts' ? 'notifications' : sub === 'callperms' ? 'calling' : sub === 'faq' || sub === 'inbox' ? 'help' : null)
+  const up = () => setSub(sub === 'name' || sub === 'username' || sub === 'email' || sub === 'icellid' ? 'personal' : sub === 'password' || sub === 'sessions' || sub === 'delete' ? 'account' : sub === 'privlast' || sub === 'privreq' ? 'privacy' : sub === 'blockedlist' ? 'blocked' : sub === 'callalerts' ? 'notifications' : sub === 'callperms' ? 'calling' : sub === 'faq' || sub === 'inbox' ? 'help' : sub === 'privcalls' ? 'privacy' : sub === 'voiceset' || sub === 'videoset' ? 'calling' : sub === 'twostep' ? 'account' : null)
   useBackLayer(sub !== null, up)
   const [copied, setCopied] = useState(false)
   const [name, setName] = useState(displayName ?? '')
@@ -121,7 +123,7 @@ export function Settings({
     }
   }
 
-  const title = sub === 'iconnecto' ? 'Linked iConnecto' : sub === 'account' ? 'Account security' : sub === 'password' ? 'Change password' : sub === 'sessions' ? 'Active sessions' : sub === 'delete' ? 'Delete account' : sub === 'notifications' ? 'Notifications' : sub === 'callalerts' ? 'Incoming call alerts' : sub === 'help' ? 'Help & support' : sub === 'faq' ? (topic ?? 'Help topics') : sub === 'inbox' ? 'Support inbox' : sub === 'appearance' ? 'Appearance' : sub === 'language' ? 'Language' : sub === 'storage' ? 'Storage & data' : sub === 'calling' ? 'Calling preferences' : sub === 'callperms' ? 'Call permissions' : sub === 'privacy' ? 'Privacy settings' : sub === 'privlast' ? 'Last seen & online status' : sub === 'privreq' ? 'Message requests' : sub === 'blockedlist' ? 'Blocked users' : sub === 'policy' ? 'About iCell' : sub === 'blocked' ? 'Blocked contacts' : sub === 'personal' ? 'Personal information' : sub === 'name' ? 'Full name' : sub === 'username' ? 'Username' : sub === 'email' ? 'Email address' : sub === 'icellid' ? 'iCell ID' : 'Profile & Settings'
+  const title = sub === 'iconnecto' ? 'Linked iConnecto' : sub === 'account' ? 'Account security' : sub === 'password' ? 'Change password' : sub === 'sessions' ? 'Active sessions' : sub === 'delete' ? 'Delete account' : sub === 'notifications' ? 'Notifications' : sub === 'callalerts' ? 'Incoming call alerts' : sub === 'privcalls' ? 'Call privacy' : sub === 'voiceset' ? 'Voice call settings' : sub === 'videoset' ? 'Video call settings' : sub === 'twostep' ? 'Two-step verification' : sub === 'help' ? 'Help & support' : sub === 'faq' ? (topic ?? 'Help topics') : sub === 'inbox' ? 'Support inbox' : sub === 'appearance' ? 'Appearance' : sub === 'language' ? 'Language' : sub === 'storage' ? 'Storage & data' : sub === 'calling' ? 'Calling preferences' : sub === 'callperms' ? 'Call permissions' : sub === 'privacy' ? 'Privacy settings' : sub === 'privlast' ? 'Last seen & online status' : sub === 'privreq' ? 'Message requests' : sub === 'blockedlist' ? 'Blocked users' : sub === 'policy' ? 'About iCell' : sub === 'blocked' ? 'Blocked contacts' : sub === 'personal' ? 'Personal information' : sub === 'name' ? 'Full name' : sub === 'username' ? 'Username' : sub === 'email' ? 'Email address' : sub === 'icellid' ? 'iCell ID' : 'Profile & Settings'
 
   return (
     <div className="ws">
@@ -201,7 +203,7 @@ export function Settings({
           <div className="pi">
             <div className="pi__row"><span>{t('Change password')}</span><button type="button" className="btn btn--small" onClick={() => setSub('password')}>{t('Manage')}</button></div>
             <div className="pi__row"><span>{t('Active sessions')}</span><button type="button" className="btn btn--small" onClick={() => setSub('sessions')}>{t('Manage')}</button></div>
-            <div className="pi__row pi__row--soon"><span>{t('Two-step verification')}</span><em className="ws__state">{t('Coming soon')}</em></div>
+            <div className="pi__row"><span>{t('Two-step verification')}</span><button type="button" className="btn btn--small" onClick={() => setSub('twostep')}>{t('Manage')}</button></div>
           </div>
           <div className="settings" style={{ marginTop: 20 }}>
             <button type="button" className="btn" onClick={() => void disablePushForThisPhone().finally(() => void supabase.auth.signOut())}>Sign out</button>
@@ -298,8 +300,8 @@ export function Settings({
         <>
           <p className="muted">{t('Manage your iCell calls.')}</p>
           <div className="pi">
-            <div className="pi__row pi__row--soon"><span>{t('Voice call settings')}</span><em className="ws__state">{t('Coming soon')}</em></div>
-            <div className="pi__row pi__row--soon"><span>{t('Video call settings')}</span><em className="ws__state">{t('Coming soon')}</em></div>
+            <div className="pi__row"><span>{t('Voice call settings')}</span><button type="button" className="btn btn--small" onClick={() => setSub('voiceset')}>{t('Manage')}</button></div>
+            <div className="pi__row"><span>{t('Video call settings')}</span><button type="button" className="btn btn--small" onClick={() => setSub('videoset')}>{t('Manage')}</button></div>
             <div className="pi__row"><span>{t('Call permissions')}</span><button type="button" className="btn btn--small" onClick={() => setSub('callperms')}>{t('Manage')}</button></div>
           </div>
         </>
@@ -358,11 +360,15 @@ export function Settings({
             <div className="pi__row"><span>{t('Last seen & online status')}</span><button type="button" className="btn btn--small" onClick={() => setSub('privlast')}>{t('Manage')}</button></div>
             <div className="pi__row pi__row--soon"><span>{t('Profile visibility')}</span><em className="ws__state">{t('Coming soon')}</em></div>
             <div className="pi__row"><span>{t('Message requests')}</span><button type="button" className="btn btn--small" onClick={() => setSub('privreq')}>{t('Manage')}</button></div>
-            <div className="pi__row pi__row--soon"><span>{t('Call privacy')}</span><em className="ws__state">{t('Coming soon')}</em></div>
+            <div className="pi__row"><span>{t('Call privacy')}</span><button type="button" className="btn btn--small" onClick={() => setSub('privcalls')}>{t('Manage')}</button></div>
           </div>
         </>
       ) : null}
       {sub === 'privlast' ? <PrivacySettingsPage userId={session.user.id} part="last" /> : null}
+      {sub === 'privcalls' ? <PrivacySettingsPage userId={session.user.id} part="calls" /> : null}
+      {sub === 'voiceset' ? <CallSettings part="voice" /> : null}
+      {sub === 'videoset' ? <CallSettings part="video" /> : null}
+      {sub === 'twostep' ? <TwoStep /> : null}
       {sub === 'privreq' ? <PrivacySettingsPage userId={session.user.id} part="requests" /> : null}
       {sub === 'policy' ? <iframe className="policy" title="Privacy policy" src="privacy.html" /> : null}
 

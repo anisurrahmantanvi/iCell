@@ -1,3 +1,4 @@
+import { getCallPrefs } from '@/lib/callPrefs'
 import { useEffect, useRef, useState } from 'react'
 import { MessageCircle, Mic, MicOff, MoreHorizontal, PhoneOff, SwitchCamera, User, Video as VideoIcon, VideoOff, Volume2, VolumeX } from 'lucide-react'
 import { Face } from '@/components/Face'
@@ -61,7 +62,7 @@ export function CallScreen({ api, onClose, onHelp, onMinimize }: { api: CallApi;
   const [helpMsg, setHelpMsg] = useState<string | null>(null)
   const [helpBusy, setHelpBusy] = useState(false)
   const [more, setMore] = useState(false)
-  const [speaker, setSpeaker] = useState(api.isVideo)
+  const [speaker, setSpeaker] = useState(api.isVideo ? getCallPrefs().videoSpeaker : getCallPrefs().voiceSpeaker)
 
   // Loudspeaker: video calls start on the speaker, voice calls at the ear; the Audio button switches.
   useEffect(() => {
