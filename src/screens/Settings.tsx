@@ -14,7 +14,7 @@ import { CallAlerts } from './CallAlerts'
 import { PrivacySettingsPage } from './PrivacySettings'
 import { IconnectoLinkCard } from './IconnectoLink'
 
-type Sub = 'iconnecto' | 'account' | 'delete' | 'notifications' | 'name' | 'privacy' | 'policy' | 'blocked' | 'personal' | 'username' | 'email' | 'icellid' | 'password' | 'sessions' | 'privlast' | 'privreq' | 'blockedlist' | null
+type Sub = 'iconnecto' | 'account' | 'delete' | 'notifications' | 'name' | 'privacy' | 'policy' | 'blocked' | 'personal' | 'username' | 'email' | 'icellid' | 'password' | 'sessions' | 'privlast' | 'privreq' | 'blockedlist' | 'callalerts' | 'calling' | 'callperms' | null
 
 /** WhatsApp-style settings: profile on top, then rows. Only rows that really work are shown. */
 export function Settings({
@@ -42,7 +42,7 @@ export function Settings({
   const [photoBusy, setPhotoBusy] = useState(false)
   const [photoError, setPhotoError] = useState<string | null>(null)
   const [sub, setSub] = useState<Sub>(null)
-  const up = () => setSub(sub === 'name' || sub === 'username' || sub === 'email' || sub === 'icellid' ? 'personal' : sub === 'password' || sub === 'sessions' || sub === 'delete' ? 'account' : sub === 'privlast' || sub === 'privreq' ? 'privacy' : sub === 'blockedlist' ? 'blocked' : null)
+  const up = () => setSub(sub === 'name' || sub === 'username' || sub === 'email' || sub === 'icellid' ? 'personal' : sub === 'password' || sub === 'sessions' || sub === 'delete' ? 'account' : sub === 'privlast' || sub === 'privreq' ? 'privacy' : sub === 'blockedlist' ? 'blocked' : sub === 'callalerts' ? 'notifications' : sub === 'callperms' ? 'calling' : null)
   useBackLayer(sub !== null, up)
   const [copied, setCopied] = useState(false)
   const [name, setName] = useState(displayName ?? '')
@@ -94,7 +94,7 @@ export function Settings({
     }
   }
 
-  const title = sub === 'iconnecto' ? 'Linked iConnecto' : sub === 'account' ? 'Account security' : sub === 'password' ? 'Change password' : sub === 'sessions' ? 'Active sessions' : sub === 'delete' ? 'Delete account' : sub === 'notifications' ? 'Notifications' : sub === 'privacy' ? 'Privacy settings' : sub === 'privlast' ? 'Last seen & online status' : sub === 'privreq' ? 'Message requests' : sub === 'blockedlist' ? 'Blocked users' : sub === 'policy' ? 'About iCell' : sub === 'blocked' ? 'Blocked contacts' : sub === 'personal' ? 'Personal information' : sub === 'name' ? 'Full name' : sub === 'username' ? 'Username' : sub === 'email' ? 'Email address' : sub === 'icellid' ? 'iCell ID' : 'Profile & Settings'
+  const title = sub === 'iconnecto' ? 'Linked iConnecto' : sub === 'account' ? 'Account security' : sub === 'password' ? 'Change password' : sub === 'sessions' ? 'Active sessions' : sub === 'delete' ? 'Delete account' : sub === 'notifications' ? 'Notifications' : sub === 'callalerts' ? 'Incoming call alerts' : sub === 'calling' ? 'Calling preferences' : sub === 'callperms' ? 'Call permissions' : sub === 'privacy' ? 'Privacy settings' : sub === 'privlast' ? 'Last seen & online status' : sub === 'privreq' ? 'Message requests' : sub === 'blockedlist' ? 'Blocked users' : sub === 'policy' ? 'About iCell' : sub === 'blocked' ? 'Blocked contacts' : sub === 'personal' ? 'Personal information' : sub === 'name' ? 'Full name' : sub === 'username' ? 'Username' : sub === 'email' ? 'Email address' : sub === 'icellid' ? 'iCell ID' : 'Profile & Settings'
 
   return (
     <div className="ws">
@@ -146,8 +146,8 @@ export function Settings({
 
           <h3 className="ws__h">Communication</h3>
           <div className="ws__card">
-            <Item icon={Bell} title="Notifications" sub="Incoming call alerts" onClick={() => setSub('notifications')} />
-            <Item icon={Phone} title="Calling preferences" sub="Voice and video call settings" soon />
+            <Item icon={Bell} title="Notifications" sub="Messages and incoming call alerts" onClick={() => setSub('notifications')} />
+            <Item icon={Phone} title="Calling preferences" sub="Voice and video call settings" onClick={() => setSub('calling')} />
           </div>
 
           <h3 className="ws__h">App preferences</h3>
@@ -186,7 +186,33 @@ export function Settings({
       {sub === 'sessions' ? <ActiveSessions /> : null}
 
       {sub === 'delete' ? <DeleteAccount onDone={() => void disablePushForThisPhone().finally(() => void supabase.auth.signOut({ scope: 'local' }))} /> : null}
-      {sub === 'notifications' ? <CallAlerts /> : null}
+      {sub === 'notifications' ? (
+        <>
+          <p className="muted">Manage your iCell notifications.</p>
+          <div className="pi">
+            <div className="pi__row pi__row--soon"><span>Message notifications</span><em className="ws__state">Coming soon</em></div>
+            <div className="pi__row"><span>Incoming call alerts</span><button type="button" className="btn btn--small" onClick={() => setSub('callalerts')}>Manage</button></div>
+            <div className="pi__row pi__row--soon"><span>Missed call alerts</span><em className="ws__state">Coming soon</em></div>
+          </div>
+        </>
+      ) : null}
+      {sub === 'callalerts' ? <CallAlerts /> : null}
+      {sub === 'calling' ? (
+        <>
+          <p className="muted">Manage your iCell calls.</p>
+          <div className="pi">
+            <div className="pi__row pi__row--soon"><span>Voice call settings</span><em className="ws__state">Coming soon</em></div>
+            <div className="pi__row pi__row--soon"><span>Video call settings</span><em className="ws__state">Coming soon</em></div>
+            <div className="pi__row"><span>Call permissions</span><button type="button" className="btn btn--small" onClick={() => setSub('callperms')}>Manage</button></div>
+          </div>
+        </>
+      ) : null}
+      {sub === 'callperms' ? (
+        <div className="card">
+          <p className="card__value">Microphone and camera</p>
+          <p className="card__small">iCell asks Android for the microphone when you place or answer a call, and for the camera on video calls. To change this later, open Android Settings → Apps → iCell → Permissions.</p>
+        </div>
+      ) : null}
       {sub === 'personal' ? (
         <>
           <p className="muted">Manage your iCell account details.</p>
