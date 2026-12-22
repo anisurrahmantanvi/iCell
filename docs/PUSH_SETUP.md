@@ -3,7 +3,7 @@
 Nothing below needs a secret typed into chat. Three things live outside the code:
 
 1. **Firebase app for iCell.** In the same Firebase project iConnecto already uses: Project settings > Your apps > Add app > Android,
-   package name `com.iconnecto.call`. Download `google-services.json`. In the iCell GitHub repo: Settings > Secrets and variables > Actions >
+   package name `com.icell.app`. Download `google-services.json`. In the iCell GitHub repo: Settings > Secrets and variables > Actions >
    New repository secret, name `GOOGLE_SERVICES_JSON`, value = the whole file's text. (Without it the APK still builds but cannot get a push token.)
 2. **Deploy the server function.** Repo secret `SUPABASE_ACCESS_TOKEN` (Supabase > Account > Access Tokens), then Actions > "Deploy Supabase function" > Run.
    The function reuses the Edge Function secrets iConnecto's `send-push` already uses (`PUSH_WEBHOOK_SECRET`, `FCM_SERVICE_ACCOUNT`);

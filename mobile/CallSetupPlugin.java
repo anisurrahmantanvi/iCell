@@ -1,4 +1,4 @@
-package com.iconnecto.call;
+package com.icell.app;
 
 import android.app.NotificationManager;
 import android.content.Context;

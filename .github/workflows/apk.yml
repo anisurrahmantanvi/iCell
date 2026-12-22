@@ -36,7 +36,7 @@ jobs:
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          if [ -n "$GOOGLE_SERVICES_JSON" ] && printf '%s' "$GOOGLE_SERVICES_JSON" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if any(c.get('client_info',{}).get('android_client_info',{}).get('package_name')=='com.iconnecto.call' for c in d.get('client',[])) else 1)"; then
+          if [ -n "$GOOGLE_SERVICES_JSON" ] && printf '%s' "$GOOGLE_SERVICES_JSON" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if any(c.get('client_info',{}).get('android_client_info',{}).get('package_name')=='com.icell.app' for c in d.get('client',[])) else 1)"; then
             echo "VITE_PUSH_ENABLED=1" >> "$GITHUB_ENV"
           else
             echo "VITE_PUSH_ENABLED=0" >> "$GITHUB_ENV"
@@ -50,13 +50,13 @@ jobs:
       - name: Create the Android project (files are bundled in the APK)
         run: |
           cat > capacitor.config.json <<'JSON'
-          {"appId":"com.iconnecto.call","appName":"iCell","webDir":"dist","server":{"androidScheme":"https"},"android":{"allowMixedContent":false,"webContentsDebuggingEnabled":false}}
+          {"appId":"com.icell.app","appName":"iCell","webDir":"dist","server":{"androidScheme":"https"},"android":{"allowMixedContent":false,"webContentsDebuggingEnabled":false}}
           JSON
           npx cap add android
           # iCell's own native code: lock-screen incoming-call notification, over-lock-screen launch, small helper plugin
-          cp mobile/MainActivity.java mobile/CallMessagingService.java mobile/CallSetupPlugin.java android/app/src/main/java/com/iconnecto/call/
+          cp mobile/MainActivity.java mobile/CallMessagingService.java mobile/CallSetupPlugin.java android/app/src/main/java/com/icell/app/
           # Remote assistance (screen sharing, touch, typing): only works inside a session the owner allowed
-          cp mobile/RemoteSupportPlugin.java mobile/RemoteCaptureService.java mobile/RemoteControlService.java mobile/RemoteState.java mobile/CallKeepAliveService.java android/app/src/main/java/com/iconnecto/call/
+          cp mobile/RemoteSupportPlugin.java mobile/RemoteCaptureService.java mobile/RemoteControlService.java mobile/RemoteState.java mobile/CallKeepAliveService.java android/app/src/main/java/com/icell/app/
           cp -r mobile/res/. android/app/src/main/res/
           python3 - <<'PY'
           import re
@@ -83,11 +83,11 @@ jobs:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
-            if printf '%s' "$GOOGLE_SERVICES_JSON" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if any(c.get('client_info',{}).get('android_client_info',{}).get('package_name')=='com.iconnecto.call' for c in d.get('client',[])) else 1)"; then
+            if printf '%s' "$GOOGLE_SERVICES_JSON" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if any(c.get('client_info',{}).get('android_client_info',{}).get('package_name')=='com.icell.app' for c in d.get('client',[])) else 1)"; then
               printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
               echo "Firebase config added"
             else
-              echo "::warning title=Wrong Firebase config::GOOGLE_SERVICES_JSON has no app for com.iconnecto.call (it may belong to iConnecto). Building without push."
+              echo "::warning title=Wrong Firebase config::GOOGLE_SERVICES_JSON has no app for com.icell.app (it may belong to iConnecto). Building without push."
             fi
           else
             echo "::warning title=No Firebase config::Repository secret GOOGLE_SERVICES_JSON is missing, so this APK cannot receive call pushes when closed."

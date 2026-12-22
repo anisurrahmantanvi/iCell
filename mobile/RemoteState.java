@@ -1,4 +1,4 @@
-package com.iconnecto.call;
+package com.icell.app;
 
 /**
  * What the phone itself allows for remote help right now. The page switches these on only while the owner has

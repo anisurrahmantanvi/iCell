@@ -1,4 +1,4 @@
-package com.iconnecto.call;
+package com.icell.app;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -15,7 +15,7 @@ import android.os.IBinder;
  * Android requires a visible notification for this; it disappears when the call ends.
  */
 public class CallKeepAliveService extends Service {
-  static final String ACTION_STOP = "com.iconnecto.call.KEEPALIVE_STOP";
+  static final String ACTION_STOP = "com.icell.app.KEEPALIVE_STOP";
   private static final String CHANNEL = "call_in_progress";
   private static final int ID = 4712;
 

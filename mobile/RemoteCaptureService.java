@@ -1,4 +1,4 @@
-package com.iconnecto.call;
+package com.icell.app;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -37,9 +37,9 @@ public class RemoteCaptureService extends Service {
     void onStopped(String reason);
   }
 
-  static final String ACTION_START = "com.iconnecto.call.REMOTE_START";
-  static final String ACTION_STOP = "com.iconnecto.call.REMOTE_STOP";
-  static final String ACTION_SET = "com.iconnecto.call.REMOTE_SET";
+  static final String ACTION_START = "com.icell.app.REMOTE_START";
+  static final String ACTION_STOP = "com.icell.app.REMOTE_STOP";
+  static final String ACTION_SET = "com.icell.app.REMOTE_SET";
   private static final String CHANNEL = "remote_support";
   private static final int NOTIF_ID = 4711;
 

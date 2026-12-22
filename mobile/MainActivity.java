@@ -1,4 +1,4 @@
-package com.iconnecto.call;
+package com.icell.app;
 
 import android.content.Intent;
 import android.content.res.Configuration;

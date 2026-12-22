@@ -4,7 +4,7 @@ Calling-only Android app. It shares one Supabase project and one account system 
 (same login; the Supabase project is the one iConnecto already uses).
 
 Stack: React + TypeScript + Vite, Supabase (publishable key only), Capacitor 6 for the Android APK
-(package `com.iconnecto.call`, files bundled in the APK).
+(package `com.icell.app`, files bundled in the APK).
 
 ## Rules
 
