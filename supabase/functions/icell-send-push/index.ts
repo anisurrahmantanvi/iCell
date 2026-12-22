@@ -64,7 +64,7 @@ const nameOf = (p: { display_name: string | null; username: string } | null | un
 
 async function build(kind: string, id: string): Promise<Push | null> {
   if (kind !== 'call' && kind !== 'call_cancel') return null
-  const { data: c } = await admin.from('icell_calls').select('id, caller_id, callee_id, status').eq('id', id).maybeSingle()
+  const { data: c } = await admin.from('calls').select('id, caller_id, callee_id, status').eq('id', id).maybeSingle()
   if (!c) return null
   if (kind === 'call' && c.status !== 'ringing') return null
   const { data: caller } = await admin.from('profiles').select('display_name, username').eq('id', c.caller_id).maybeSingle()
@@ -80,8 +80,14 @@ async function handle(req: Request): Promise<Response> {
   const got = req.headers.get('x-push-secret') ?? ''
   if (!expected || !safeEqual(got, expected)) return new Response('Unauthorized', { status: 401 })
 
-  let payload: { kind?: string; id?: string }
+  let payload: { kind?: string; id?: string; type?: string; record?: { id?: string; status?: string }; old_record?: { status?: string } }
   try { payload = await req.json() } catch { return new Response('Bad request', { status: 400 }) }
+  // Two shapes are accepted: {kind, id} (own trigger) and the Supabase Database Webhook shape {type, record, old_record}.
+  if (!payload.kind && payload.type && payload.record?.id) {
+    if (payload.type === 'INSERT') { payload.kind = 'call'; payload.id = payload.record.id }
+    else if (payload.type === 'UPDATE' && payload.old_record?.status === 'ringing' && (payload.record.status === 'cancelled' || payload.record.status === 'missed')) { payload.kind = 'call_cancel'; payload.id = payload.record.id }
+    else return new Response('ignored', { status: 200 })
+  }
   if (!payload.kind || !payload.id) return new Response('Bad request', { status: 400 })
 
   const saRaw = Deno.env.get('FCM_SERVICE_ACCOUNT')
@@ -91,7 +97,7 @@ async function handle(req: Request): Promise<Response> {
   const push = await build(payload.kind, payload.id)
   if (!push || !push.recipients.length) return new Response('nothing to send', { status: 200 })
 
-  const { data: rows } = await admin.from('icell_push_tokens').select('token').in('user_id', push.recipients)
+  const { data: rows } = await admin.from('push_tokens').select('token').in('user_id', push.recipients)
   const tokens = (rows ?? []).map((r) => r.token as string)
   if (!tokens.length) return new Response('no devices', { status: 200 })
 
@@ -115,7 +121,7 @@ async function handle(req: Request): Promise<Response> {
       const err = await res.text()
       console.error('FCM error', res.status, err)
       // The app was uninstalled or the token is stale: forget it.
-      if (res.status === 404 || err.includes('UNREGISTERED')) await admin.from('icell_push_tokens').delete().eq('token', token)
+      if (res.status === 404 || err.includes('UNREGISTERED')) await admin.from('push_tokens').delete().eq('token', token)
     }
   }
   return new Response(JSON.stringify({ sent, devices: tokens.length }), { status: 200, headers: { 'Content-Type': 'application/json' } })
