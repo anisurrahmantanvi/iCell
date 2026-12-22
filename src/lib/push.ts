@@ -5,6 +5,9 @@ import { supabase } from '@/lib/supabase'
 /** True only inside the Android app. */
 export const pushAvailable = (): boolean => isNative()
 
+/** The Android app is built without Firebase when no valid config exists; calling Firebase then would crash the app, so push is switched off. */
+export const pushReady = (): boolean => isNative() && import.meta.env.VITE_PUSH_ENABLED === '1'
+
 const TOKEN_KEY = 'icell.pushToken'
 
 /** Plain-words trail of what happened, shown in Settings so a problem can be seen on the phone itself. */
@@ -37,6 +40,7 @@ function remembered(): string | null {
 export type PushPermission = 'granted' | 'denied' | 'default'
 
 export async function pushPermission(): Promise<PushPermission> {
+  if (!pushReady()) return 'default'
   const p = await PushNotifications.checkPermissions()
   return p.receive === 'granted' ? 'granted' : p.receive === 'denied' ? 'denied' : 'default'
 }
@@ -58,6 +62,7 @@ async function registerToken(): Promise<void> {
 
 /** Asks for permission if needed (Android shows its own dialog once), then registers this phone for call alerts. */
 export async function enablePush(): Promise<PushPermission> {
+  if (!pushReady()) return 'default'
   try {
     note('Starting')
     let perm = await PushNotifications.checkPermissions()
@@ -75,7 +80,7 @@ export async function enablePush(): Promise<PushPermission> {
 
 /** On every sign-in: if the person already allowed alerts, quietly refresh this phone's token. Never asks anything. */
 export async function refreshPushIfAllowed(): Promise<void> {
-  if (!pushAvailable()) return
+  if (!pushReady()) return
   try {
     if ((await pushPermission()) === 'granted') await registerToken()
   } catch (e) {
@@ -85,7 +90,7 @@ export async function refreshPushIfAllowed(): Promise<void> {
 
 /** Once, right after sign-in on this phone: if notifications were never asked about, show Android's allow box. Not asked again after that. */
 export async function askPushOnceAfterSignIn(): Promise<void> {
-  if (!pushAvailable()) return
+  if (!pushReady()) return
   const FLAG = 'icell.askedPush'
   try {
     const p = await pushPermission()

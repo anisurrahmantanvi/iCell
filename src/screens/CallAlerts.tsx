@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CallSetup, isNative, type CallSetupStatus } from '@/lib/native'
-import { enablePush, pushPermission, pushStatus, type PushPermission } from '@/lib/push'
+import { enablePush, pushPermission, pushReady, pushStatus, type PushPermission } from '@/lib/push'
 
 /** Settings card: lets the person turn on incoming-call alerts (rings when iCell is closed or the phone is locked). */
 export function CallAlerts() {
@@ -43,6 +43,15 @@ export function CallAlerts() {
     }
     setBusy(false)
     await refresh()
+  }
+
+  if (!pushReady()) {
+    return (
+      <div className="card">
+        <p className="card__value">Incoming-call alerts</p>
+        <p className="card__small">Alerts while iCell is closed are not set up in this version yet. Calls ring while iCell is open.</p>
+      </div>
+    )
   }
 
   const on = perm === 'granted'

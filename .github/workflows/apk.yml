@@ -32,6 +32,15 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: npm install --no-audit --no-fund
+      - name: Is a valid Firebase config present? (push is switched off in the app when it is not)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ] && printf '%s' "$GOOGLE_SERVICES_JSON" | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if any(c.get('client_info',{}).get('android_client_info',{}).get('package_name')=='com.iconnecto.call' for c in d.get('client',[])) else 1)"; then
+            echo "VITE_PUSH_ENABLED=1" >> "$GITHUB_ENV"
+          else
+            echo "VITE_PUSH_ENABLED=0" >> "$GITHUB_ENV"
+          fi
       - run: npm run build
         env:
           VITE_SUPABASE_URL: ${{ inputs.supabase_url || vars.VITE_SUPABASE_URL || 'https://igfgcrskkcsnioedsoku.supabase.co' }}
