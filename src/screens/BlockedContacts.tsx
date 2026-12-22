@@ -47,7 +47,7 @@ export function BlockedContacts() {
       {list.length === 0 ? <p className="muted">You have not blocked anyone.</p> : null}
       {list.map((p) => (
         <div key={p.id} className="row">
-          <Face person={p} size="small" />
+          <Face person={p} />
           <span style={{ flex: 1 }}><strong>{p.display_name || p.username}</strong><br /><small className="muted">@{p.username}</small></span>
           <button type="button" className="btn btn--small" disabled={busyId === p.id} onClick={() => void undo(p.id)}>{busyId === p.id ? '…' : 'Unblock'}</button>
         </div>
