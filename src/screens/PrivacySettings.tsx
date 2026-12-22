@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { errorMessage } from '@/lib/supabase'
-import { DEFAULT_PRIVACY, loadPrivacy, savePrivacy, type LastSeenWho, type PrivacySettings } from '@/services/privacy'
+import { DEFAULT_PRIVACY, loadPrivacy, savePrivacy, type CallsWho, type LastSeenWho, type PrivacySettings } from '@/services/privacy'
 
 function Choice<T extends string>({ title, hint, value, options, onChange }: { title: string; hint: string; value: T; options: Array<{ v: T; label: string }>; onChange: (v: T) => void }) {
   return (
@@ -27,7 +27,7 @@ function Switch({ title, hint, on, onChange }: { title: string; hint: string; on
 }
 
 /** Privacy: who sees my last seen and online status, how message requests work, and the policy. */
-export function PrivacySettingsPage({ userId, part }: { userId: string; part: 'last' | 'requests' }) {
+export function PrivacySettingsPage({ userId, part }: { userId: string; part: 'last' | 'requests' | 'calls' }) {
   const [s, setS] = useState<PrivacySettings | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -59,6 +59,20 @@ export function PrivacySettingsPage({ userId, part }: { userId: string; part: 'l
     )
   }
   if (!s) return <p className="muted">Loading…</p>
+  if (part === 'calls') {
+    return (
+      <div className="settings">
+        {error ? <p role="alert" className="notice">{error}</p> : null}
+        <Choice<CallsWho>
+          title="Who can call me"
+          hint="Blocked people can never call you."
+          value={s.calls_from}
+          options={[{ v: 'everyone', label: 'Everyone' }, { v: 'contacts', label: 'My contacts only' }, { v: 'nobody', label: 'Nobody' }]}
+          onChange={(v) => void change({ ...s, calls_from: v })}
+        />
+      </div>
+    )
+  }
   return (
     <div className="settings">
       {error ? <p role="alert" className="notice">{error}</p> : null}
