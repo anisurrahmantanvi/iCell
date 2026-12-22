@@ -403,3 +403,7 @@ img, a { -webkit-user-drag: none; -webkit-touch-callout: none; }
 .wa-row__top > strong, .wa-row__bottom > .wa-row__preview { min-width: 0; }
 .wa-row__preview { display: block; flex: 1; }
 html, body { overflow-x: hidden; }
+.faq { display: block; font-weight: 500; }
+.faq summary { cursor: pointer; }
+.faq p { margin: 8px 0 0; font-weight: 400; }
+a.btn { text-decoration: none; color: inherit; display: inline-grid; place-items: center; }

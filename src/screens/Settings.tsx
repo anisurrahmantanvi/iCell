@@ -17,7 +17,7 @@ import { CallAlerts } from './CallAlerts'
 import { PrivacySettingsPage } from './PrivacySettings'
 import { IconnectoLinkCard } from './IconnectoLink'
 
-type Sub = 'iconnecto' | 'account' | 'delete' | 'notifications' | 'name' | 'privacy' | 'policy' | 'blocked' | 'personal' | 'username' | 'email' | 'icellid' | 'password' | 'sessions' | 'privlast' | 'privreq' | 'blockedlist' | 'callalerts' | 'calling' | 'callperms' | 'appearance' | 'language' | 'storage' | null
+type Sub = 'iconnecto' | 'account' | 'delete' | 'notifications' | 'name' | 'privacy' | 'policy' | 'blocked' | 'personal' | 'username' | 'email' | 'icellid' | 'password' | 'sessions' | 'privlast' | 'privreq' | 'blockedlist' | 'callalerts' | 'calling' | 'callperms' | 'appearance' | 'language' | 'storage' | 'help' | 'faq' | null
 
 /** WhatsApp-style settings: profile on top, then rows. Only rows that really work are shown. */
 export function Settings({
@@ -47,7 +47,7 @@ export function Settings({
   const [photoBusy, setPhotoBusy] = useState(false)
   const [photoError, setPhotoError] = useState<string | null>(null)
   const [sub, setSub] = useState<Sub>(null)
-  const up = () => setSub(sub === 'name' || sub === 'username' || sub === 'email' || sub === 'icellid' ? 'personal' : sub === 'password' || sub === 'sessions' || sub === 'delete' ? 'account' : sub === 'privlast' || sub === 'privreq' ? 'privacy' : sub === 'blockedlist' ? 'blocked' : sub === 'callalerts' ? 'notifications' : sub === 'callperms' ? 'calling' : null)
+  const up = () => setSub(sub === 'name' || sub === 'username' || sub === 'email' || sub === 'icellid' ? 'personal' : sub === 'password' || sub === 'sessions' || sub === 'delete' ? 'account' : sub === 'privlast' || sub === 'privreq' ? 'privacy' : sub === 'blockedlist' ? 'blocked' : sub === 'callalerts' ? 'notifications' : sub === 'callperms' ? 'calling' : sub === 'faq' ? 'help' : null)
   useBackLayer(sub !== null, up)
   const [copied, setCopied] = useState(false)
   const [name, setName] = useState(displayName ?? '')
@@ -99,7 +99,7 @@ export function Settings({
     }
   }
 
-  const title = sub === 'iconnecto' ? 'Linked iConnecto' : sub === 'account' ? 'Account security' : sub === 'password' ? 'Change password' : sub === 'sessions' ? 'Active sessions' : sub === 'delete' ? 'Delete account' : sub === 'notifications' ? 'Notifications' : sub === 'callalerts' ? 'Incoming call alerts' : sub === 'appearance' ? 'Appearance' : sub === 'language' ? 'Language' : sub === 'storage' ? 'Storage & data' : sub === 'calling' ? 'Calling preferences' : sub === 'callperms' ? 'Call permissions' : sub === 'privacy' ? 'Privacy settings' : sub === 'privlast' ? 'Last seen & online status' : sub === 'privreq' ? 'Message requests' : sub === 'blockedlist' ? 'Blocked users' : sub === 'policy' ? 'About iCell' : sub === 'blocked' ? 'Blocked contacts' : sub === 'personal' ? 'Personal information' : sub === 'name' ? 'Full name' : sub === 'username' ? 'Username' : sub === 'email' ? 'Email address' : sub === 'icellid' ? 'iCell ID' : 'Profile & Settings'
+  const title = sub === 'iconnecto' ? 'Linked iConnecto' : sub === 'account' ? 'Account security' : sub === 'password' ? 'Change password' : sub === 'sessions' ? 'Active sessions' : sub === 'delete' ? 'Delete account' : sub === 'notifications' ? 'Notifications' : sub === 'callalerts' ? 'Incoming call alerts' : sub === 'help' ? 'Help & support' : sub === 'faq' ? 'FAQs' : sub === 'appearance' ? 'Appearance' : sub === 'language' ? 'Language' : sub === 'storage' ? 'Storage & data' : sub === 'calling' ? 'Calling preferences' : sub === 'callperms' ? 'Call permissions' : sub === 'privacy' ? 'Privacy settings' : sub === 'privlast' ? 'Last seen & online status' : sub === 'privreq' ? 'Message requests' : sub === 'blockedlist' ? 'Blocked users' : sub === 'policy' ? 'About iCell' : sub === 'blocked' ? 'Blocked contacts' : sub === 'personal' ? 'Personal information' : sub === 'name' ? 'Full name' : sub === 'username' ? 'Username' : sub === 'email' ? 'Email address' : sub === 'icellid' ? 'iCell ID' : 'Profile & Settings'
 
   return (
     <div className="ws">
@@ -164,7 +164,7 @@ export function Settings({
 
           <h3 className="ws__h">{t('Support')}</h3>
           <div className="ws__card">
-            <Item icon={CircleHelp} title="Help &amp; support" sub="FAQs and contact support" soon />
+            <Item icon={CircleHelp} title="Help & support" sub="FAQs and contact support" onClick={() => setSub('help')} />
             <Item icon={Info} title="About iCell" sub="Privacy policy and legal information" onClick={() => setSub('policy')} />
           </div>
           <p className="ws__foot">iCell</p>
@@ -200,6 +200,26 @@ export function Settings({
             <div className="pi__row pi__row--soon"><span>{t('Missed call alerts')}</span><em className="ws__state">{t('Coming soon')}</em></div>
           </div>
         </>
+      ) : null}
+      {sub === 'help' ? (
+        <>
+          <p className="muted">{t('Find answers or tell us about a problem.')}</p>
+          <div className="pi">
+            <div className="pi__row"><span>{t('FAQs')}</span><button type="button" className="btn btn--small" onClick={() => setSub('faq')}>{t('Manage')}</button></div>
+            <div className="pi__row"><span>{t('Contact support')}</span><a className="btn btn--small" href="https://github.com/anisurrahmantanvi/iCell/issues" target="_blank" rel="noopener noreferrer">{t('Open')}</a></div>
+          </div>
+          <p className="card__small" style={{ marginTop: 12 }}>{t('Contact support opens GitHub. Write what happened and which phone you use. Do not post passwords or private messages there, the page is public.')}</p>
+        </>
+      ) : null}
+      {sub === 'faq' ? (
+        <div className="pi">
+          {FAQ.map(([q, a]) => (
+            <details key={q} className="pi__row faq">
+              <summary>{q}</summary>
+              <p className="card__small">{a}</p>
+            </details>
+          ))}
+        </div>
       ) : null}
       {sub === 'appearance' ? (
         <div className="card">
@@ -308,6 +328,18 @@ export function Settings({
     </div>
   )
 }
+
+const FAQ: Array<[string, string]> = [
+  ['How do I call someone?', 'Open the person’s chat and use the call buttons at the top. You can call only people who are in your contacts or who wrote to you.'],
+  ['iCell does not ring when it is closed.', 'In this version calls ring while iCell is open. Ringing when the app is closed needs call alerts: see Settings → Notifications → Incoming call alerts.'],
+  ['A call does not connect or the sound cuts.', 'Check that both phones have internet and use the latest iCell. Try switching between Wi-Fi and mobile data, then call again.'],
+  ['How do I share my screen with someone?', 'During a call open the ⋯ menu and choose See their screen. The other person must approve, and sharing stops when either of you ends it.'],
+  ['How do I link my iConnecto account?', 'Settings → Linked iConnecto. Your iConnecto chats then show in iCell.'],
+  ['How do I hide my last seen or online status?', 'Settings → Privacy settings → Last seen & online status.'],
+  ['How do I unblock someone?', 'Settings → Blocked contacts → Blocked users, then tap Unblock next to the name.'],
+  ['How do I change my password?', 'Settings → Account security → Change password. You need your current password.'],
+  ['How do I delete my account?', 'Settings → Account security → Delete my account. This removes your login, profile, messages and call history for good.'],
+]
 
 function Item({ icon: I, title, sub, onClick, soon }: { icon: LucideIcon; title: string; sub: string; onClick?: () => void; soon?: boolean }) {
   return (

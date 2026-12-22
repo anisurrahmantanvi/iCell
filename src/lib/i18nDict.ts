@@ -75,4 +75,9 @@ export const DICT: Record<string, { bn: string; hi: string }> = {
   'Not available on this phone.': { bn: "এই ফোনে পাওয়া যাচ্ছে না।", hi: "इस फ़ोन पर उपलब्ध नहीं है।" },
   'Used': { bn: "ব্যবহৃত", hi: "उपयोग किया गया" },
   'Clearing the cache does not delete your chats, photos, login or settings. Data saver is coming soon.': { bn: "ক্যাশ মুছলে আপনার চ্যাট, ছবি, লগইন বা সেটিংস মুছে যায় না। ডেটা সেভার শীঘ্রই আসছে।", hi: "कैश साफ़ करने से आपकी चैट, फ़ोटो, लॉगिन या सेटिंग्स नहीं हटतीं। डेटा सेवर जल्द आ रहा है।" },
+  "Find answers or tell us about a problem.": { bn: "উত্তর খুঁজুন বা সমস্যার কথা জানান।", hi: "उत्तर खोजें या समस्या बताएँ।" },
+  "FAQs": { bn: "সাধারণ প্রশ্ন", hi: "सामान्य प्रश्न" },
+  "Contact support": { bn: "সাপোর্টে যোগাযোগ", hi: "सहायता से संपर्क" },
+  "Open": { bn: "খুলুন", hi: "खोलें" },
+  "Contact support opens GitHub. Write what happened and which phone you use. Do not post passwords or private messages there, the page is public.": { bn: "Contact support GitHub খোলে। কী হয়েছে আর কোন ফোন ব্যবহার করেন লিখুন। পাসওয়ার্ড বা ব্যক্তিগত মেসেজ সেখানে দেবেন না, পেজটি সবার জন্য খোলা।", hi: "Contact support GitHub खोलता है। क्या हुआ और कौन सा फ़ोन है लिखें। पासवर्ड या निजी संदेश वहाँ न डालें, पेज सार्वजनिक है।" },
 }
