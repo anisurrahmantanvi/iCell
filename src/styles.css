@@ -397,3 +397,9 @@ img, a { -webkit-user-drag: none; -webkit-touch-callout: none; }
 .pi { display: grid; gap: 12px; margin-top: 12px; }
 .pi__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px 16px; font-weight: 500; }
 .pi__row--soon { opacity: .65; }
+
+/* Long links in a chat preview must be cut with "…", never widen the page */
+.wa-row__text { grid-template-columns: minmax(0, 1fr); }
+.wa-row__top > strong, .wa-row__bottom > .wa-row__preview { min-width: 0; }
+.wa-row__preview { display: block; flex: 1; }
+html, body { overflow-x: hidden; }
