@@ -236,6 +236,7 @@ export function Home({ session }: { session: Session }) {
             link={link}
             onBack={() => setTab('chats')}
             onOpenIconnecto={() => setTab('iconnecto')}
+            onOpenChat={(p) => openChatWith(p)}
             onNameSaved={(n) => setMe((m) => (m ? { ...m, display_name: n } : m))}
           />
         ) : null}

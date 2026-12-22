@@ -15,6 +15,7 @@ import { getIcPresence, getPresence, presenceText, type Presence } from '@/servi
 import { searchMessages, type MessageHit } from '@/services/search'
 import { errorMessage } from '@/lib/supabase'
 import { personName, type Person } from '@/services/contacts'
+import { Verified } from '@/components/Verified'
 import {
   iconnectoThread,
   icellThread,
@@ -151,7 +152,7 @@ export function Chats({
               </span>
               <span className="wa-row__text">
                 <span className="wa-row__top">
-                  <strong>{personName(c.person)}</strong>
+                  <strong>{personName(c.person)}<Verified person={c.person} /></strong>
                   <span className={c.unread > 0 ? 'wa-row__time wa-row__time--new' : 'wa-row__time'}>{dayOrTime(c.lastAt)}</span>
                 </span>
                 <span className="wa-row__bottom">
@@ -378,7 +379,7 @@ export function ThreadView({ myId, icId, route, person, onBack, onCall }: { myId
         <button type="button" className="thread__who" aria-label="Open profile" onClick={() => setProfile(true)}>
           <Face person={person} />
           <span className="row__text">
-            <strong>{personName(person)}</strong>
+            <strong>{personName(person)}<Verified person={person} /></strong>
             <span className={presence?.online ? 'ws__online' : 'muted'}>{presenceText(presence) ?? `@${person.username}${route === 'iconnecto' ? ' · iConnecto' : ''}`}</span>
           </span>
         </button>
