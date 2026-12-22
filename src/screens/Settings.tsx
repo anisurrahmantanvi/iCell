@@ -14,7 +14,7 @@ import { CallAlerts } from './CallAlerts'
 import { PrivacySettingsPage } from './PrivacySettings'
 import { IconnectoLinkCard } from './IconnectoLink'
 
-type Sub = 'iconnecto' | 'account' | 'delete' | 'notifications' | 'name' | 'privacy' | 'policy' | 'blocked' | 'personal' | 'username' | 'email' | 'icellid' | 'password' | 'sessions' | null
+type Sub = 'iconnecto' | 'account' | 'delete' | 'notifications' | 'name' | 'privacy' | 'policy' | 'blocked' | 'personal' | 'username' | 'email' | 'icellid' | 'password' | 'sessions' | 'privlast' | 'privreq' | 'blockedlist' | null
 
 /** WhatsApp-style settings: profile on top, then rows. Only rows that really work are shown. */
 export function Settings({
@@ -42,7 +42,7 @@ export function Settings({
   const [photoBusy, setPhotoBusy] = useState(false)
   const [photoError, setPhotoError] = useState<string | null>(null)
   const [sub, setSub] = useState<Sub>(null)
-  const up = () => setSub(sub === 'name' || sub === 'username' || sub === 'email' || sub === 'icellid' ? 'personal' : sub === 'password' || sub === 'sessions' || sub === 'delete' ? 'account' : null)
+  const up = () => setSub(sub === 'name' || sub === 'username' || sub === 'email' || sub === 'icellid' ? 'personal' : sub === 'password' || sub === 'sessions' || sub === 'delete' ? 'account' : sub === 'privlast' || sub === 'privreq' ? 'privacy' : sub === 'blockedlist' ? 'blocked' : null)
   useBackLayer(sub !== null, up)
   const [copied, setCopied] = useState(false)
   const [name, setName] = useState(displayName ?? '')
@@ -94,7 +94,7 @@ export function Settings({
     }
   }
 
-  const title = sub === 'iconnecto' ? 'Linked iConnecto' : sub === 'account' ? 'Account security' : sub === 'password' ? 'Change password' : sub === 'sessions' ? 'Active sessions' : sub === 'delete' ? 'Delete account' : sub === 'notifications' ? 'Notifications' : sub === 'privacy' ? 'Privacy' : sub === 'policy' ? 'About iCell' : sub === 'blocked' ? 'Blocked contacts' : sub === 'personal' ? 'Personal information' : sub === 'name' ? 'Full name' : sub === 'username' ? 'Username' : sub === 'email' ? 'Email address' : sub === 'icellid' ? 'iCell ID' : 'Profile & Settings'
+  const title = sub === 'iconnecto' ? 'Linked iConnecto' : sub === 'account' ? 'Account security' : sub === 'password' ? 'Change password' : sub === 'sessions' ? 'Active sessions' : sub === 'delete' ? 'Delete account' : sub === 'notifications' ? 'Notifications' : sub === 'privacy' ? 'Privacy settings' : sub === 'privlast' ? 'Last seen & online status' : sub === 'privreq' ? 'Message requests' : sub === 'blockedlist' ? 'Blocked users' : sub === 'policy' ? 'About iCell' : sub === 'blocked' ? 'Blocked contacts' : sub === 'personal' ? 'Personal information' : sub === 'name' ? 'Full name' : sub === 'username' ? 'Username' : sub === 'email' ? 'Email address' : sub === 'icellid' ? 'iCell ID' : 'Profile & Settings'
 
   return (
     <div className="ws">
@@ -221,8 +221,26 @@ export function Settings({
           <button type="button" className="btn btn--small" onClick={() => { void navigator.clipboard?.writeText(session.user.id).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) }).catch(() => undefined) }}>{copied ? 'Copied' : 'Copy ID'}</button>
         </div>
       ) : null}
-      {sub === 'blocked' ? <BlockedContacts /> : null}
-      {sub === 'privacy' ? <PrivacySettingsPage userId={session.user.id} onOpenPolicy={() => setSub('policy')} /> : null}
+      {sub === 'blocked' ? (
+        <>
+          <p className="muted">Manage people you blocked.</p>
+          <div className="pi"><div className="pi__row"><span>Blocked users</span><button type="button" className="btn btn--small" onClick={() => setSub('blockedlist')}>Manage</button></div></div>
+        </>
+      ) : null}
+      {sub === 'blockedlist' ? <BlockedContacts /> : null}
+      {sub === 'privacy' ? (
+        <>
+          <p className="muted">Manage your iCell privacy.</p>
+          <div className="pi">
+            <div className="pi__row"><span>Last seen &amp; online status</span><button type="button" className="btn btn--small" onClick={() => setSub('privlast')}>Manage</button></div>
+            <div className="pi__row pi__row--soon"><span>Profile visibility</span><em className="ws__state">Coming soon</em></div>
+            <div className="pi__row"><span>Message requests</span><button type="button" className="btn btn--small" onClick={() => setSub('privreq')}>Manage</button></div>
+            <div className="pi__row pi__row--soon"><span>Call privacy</span><em className="ws__state">Coming soon</em></div>
+          </div>
+        </>
+      ) : null}
+      {sub === 'privlast' ? <PrivacySettingsPage userId={session.user.id} part="last" /> : null}
+      {sub === 'privreq' ? <PrivacySettingsPage userId={session.user.id} part="requests" /> : null}
       {sub === 'policy' ? <iframe className="policy" title="Privacy policy" src="privacy.html" /> : null}
 
       {sub === 'name' ? (

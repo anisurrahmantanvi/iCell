@@ -27,7 +27,7 @@ function Switch({ title, hint, on, onChange }: { title: string; hint: string; on
 }
 
 /** Privacy: who sees my last seen and online status, how message requests work, and the policy. */
-export function PrivacySettingsPage({ userId, onOpenPolicy }: { userId: string; onOpenPolicy: () => void }) {
+export function PrivacySettingsPage({ userId, part }: { userId: string; part: 'last' | 'requests' }) {
   const [s, setS] = useState<PrivacySettings | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -50,38 +50,8 @@ export function PrivacySettingsPage({ userId, onOpenPolicy }: { userId: string; 
     }
   }
 
-  if (!s) return <p className="muted">Loading…</p>
-  return (
-    <div className="settings">
-      {error ? <p role="alert" className="notice">{error}</p> : null}
-      <Switch
-        title="Show last seen"
-        hint="When off, nobody can see when you were last in iCell."
-        on={s.last_seen !== 'nobody'}
-        onChange={(on) => void change({ ...s, last_seen: on ? 'everyone' : 'nobody' })}
-      />
-      {s.last_seen !== 'nobody' ? (
-        <Choice<LastSeenWho>
-          title="Who sees my last seen"
-          hint="Choose the audience."
-          value={s.last_seen}
-          options={[{ v: 'everyone', label: 'Everyone' }, { v: 'contacts', label: 'My contacts' }]}
-          onChange={(v) => void change({ ...s, last_seen: v })}
-        />
-      ) : null}
-      <Switch
-        title="Show online status"
-        hint="When off, nobody sees the green “online” mark next to you."
-        on={s.online !== 'off'}
-        onChange={(on) => void change({ ...s, online: on ? 'everyone' : 'off' })}
-      />
-      <div className="card">
-        <p className="card__value">Message requests</p>
-        <p className="card__small">When someone who is not in your contacts writes to you, the chat waits in Message requests until you accept, reply or delete it. Always on.</p>
-      </div>
-      <button type="button" className="ws__row" onClick={onOpenPolicy}>
-        <span><strong>Privacy policy</strong><small>What iCell stores and why</small></span>
-      </button>
+  if (part === 'requests') {
+    return (
     </div>
   )
 }
