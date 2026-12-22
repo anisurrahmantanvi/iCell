@@ -10,11 +10,14 @@ import type { IcLink } from '@/lib/iconnecto'
 import { removeProfilePhoto, setProfilePhoto } from '@/services/avatar'
 import { deleteMyAccount } from '@/services/account'
 import { useBackLayer } from '@/lib/backstack'
+import { useI18n, tr, LANGS, setLang } from '@/lib/i18n'
+import { getTheme, setTheme, type ThemeChoice } from '@/lib/theme'
+import { StorageData } from './StorageData'
 import { CallAlerts } from './CallAlerts'
 import { PrivacySettingsPage } from './PrivacySettings'
 import { IconnectoLinkCard } from './IconnectoLink'
 
-type Sub = 'iconnecto' | 'account' | 'delete' | 'notifications' | 'name' | 'privacy' | 'policy' | 'blocked' | 'personal' | 'username' | 'email' | 'icellid' | 'password' | 'sessions' | 'privlast' | 'privreq' | 'blockedlist' | 'callalerts' | 'calling' | 'callperms' | null
+type Sub = 'iconnecto' | 'account' | 'delete' | 'notifications' | 'name' | 'privacy' | 'policy' | 'blocked' | 'personal' | 'username' | 'email' | 'icellid' | 'password' | 'sessions' | 'privlast' | 'privreq' | 'blockedlist' | 'callalerts' | 'calling' | 'callperms' | 'appearance' | 'language' | 'storage' | null
 
 /** WhatsApp-style settings: profile on top, then rows. Only rows that really work are shown. */
 export function Settings({
@@ -38,6 +41,8 @@ export function Settings({
   onAvatarChanged: (url: string | null) => void
   onOpenIconnecto: () => void
 }) {
+  const { t, lang } = useI18n()
+  const [theme, setThemeState] = useState<ThemeChoice>(getTheme())
   const fileRef = useRef<HTMLInputElement | null>(null)
   const [photoBusy, setPhotoBusy] = useState(false)
   const [photoError, setPhotoError] = useState<string | null>(null)
@@ -94,13 +99,13 @@ export function Settings({
     }
   }
 
-  const title = sub === 'iconnecto' ? 'Linked iConnecto' : sub === 'account' ? 'Account security' : sub === 'password' ? 'Change password' : sub === 'sessions' ? 'Active sessions' : sub === 'delete' ? 'Delete account' : sub === 'notifications' ? 'Notifications' : sub === 'callalerts' ? 'Incoming call alerts' : sub === 'calling' ? 'Calling preferences' : sub === 'callperms' ? 'Call permissions' : sub === 'privacy' ? 'Privacy settings' : sub === 'privlast' ? 'Last seen & online status' : sub === 'privreq' ? 'Message requests' : sub === 'blockedlist' ? 'Blocked users' : sub === 'policy' ? 'About iCell' : sub === 'blocked' ? 'Blocked contacts' : sub === 'personal' ? 'Personal information' : sub === 'name' ? 'Full name' : sub === 'username' ? 'Username' : sub === 'email' ? 'Email address' : sub === 'icellid' ? 'iCell ID' : 'Profile & Settings'
+  const title = sub === 'iconnecto' ? 'Linked iConnecto' : sub === 'account' ? 'Account security' : sub === 'password' ? 'Change password' : sub === 'sessions' ? 'Active sessions' : sub === 'delete' ? 'Delete account' : sub === 'notifications' ? 'Notifications' : sub === 'callalerts' ? 'Incoming call alerts' : sub === 'appearance' ? 'Appearance' : sub === 'language' ? 'Language' : sub === 'storage' ? 'Storage & data' : sub === 'calling' ? 'Calling preferences' : sub === 'callperms' ? 'Call permissions' : sub === 'privacy' ? 'Privacy settings' : sub === 'privlast' ? 'Last seen & online status' : sub === 'privreq' ? 'Message requests' : sub === 'blockedlist' ? 'Blocked users' : sub === 'policy' ? 'About iCell' : sub === 'blocked' ? 'Blocked contacts' : sub === 'personal' ? 'Personal information' : sub === 'name' ? 'Full name' : sub === 'username' ? 'Username' : sub === 'email' ? 'Email address' : sub === 'icellid' ? 'iCell ID' : 'Profile & Settings'
 
   return (
     <div className="ws">
       <header className="ws__bar">
         <button type="button" className="icon" aria-label="Back" onClick={() => (sub ? up() : onBack())}><Icon name="back" /></button>
-        <strong>{title}</strong>
+        <strong>{t(title)}</strong>
         {sub === null ? (
           <button type="button" className="icon" aria-label="Edit name" onClick={() => { setName(displayName ?? ''); setSub('name') }}><Icon name="pencil" /></button>
         ) : <span />}
@@ -114,50 +119,50 @@ export function Settings({
               <span className="ws__cam"><Camera size={16} aria-hidden /></span>
             </button>
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => void pickPhoto(e.target.files?.[0])} />
-            {photoBusy ? <p className="muted">Saving photo…</p> : null}
+            {photoBusy ? <p className="muted">{t('Saving photo…')}</p> : null}
             {photoError ? <p role="alert" className="notice">{photoError}</p> : null}
             {avatarUrl && !photoBusy ? <button type="button" className="btn btn--small" onClick={() => void dropPhoto()}>Remove photo</button> : null}
             <p className="ws__name">{shownName}{link.email ? <BadgeCheck className="ws__tick" size={22} aria-label="Linked to iConnecto" /> : null}</p>
             {username ? <p className="ws__user">@{username}</p> : null}
-            <button type="button" className="btn btn--small ws__edit" onClick={() => { setName(displayName ?? ''); setSub('name') }}>Edit profile <Pencil size={14} aria-hidden /></button>
+            <button type="button" className="btn btn--small ws__edit" onClick={() => { setName(displayName ?? ''); setSub('name') }}>{t('Edit profile')} <Pencil size={14} aria-hidden /></button>
           </div>
 
-          <h3 className="ws__h">Connected account</h3>
+          <h3 className="ws__h">{t('Connected account')}</h3>
           <div className="ws__card">
             <button type="button" className="ws__item" onClick={() => setSub('iconnecto')}>
               <span className="ws__ic ws__ic--ic">iC</span>
-              <span className="ws__txt"><strong>Linked iConnecto</strong><small>{link.email ?? 'Not linked yet'}</small></span>
-              <em className={link.email ? 'ws__state ws__state--on' : 'ws__state'}>{link.email ? 'Connected' : 'Link'}</em>
+              <span className="ws__txt"><strong>{t('Linked iConnecto')}</strong><small>{link.email ?? t('Not linked yet')}</small></span>
+              <em className={link.email ? 'ws__state ws__state--on' : 'ws__state'}>{link.email ? t('Connected') : t('Link')}</em>
               <ChevronRight size={18} aria-hidden />
             </button>
           </div>
 
-          <h3 className="ws__h">Account &amp; identity</h3>
+          <h3 className="ws__h">{t('Account & identity')}</h3>
           <div className="ws__card">
             <Item icon={User} title="Personal information" sub="Name, username and profile details" onClick={() => setSub('personal')} />
             <Item icon={Lock} title="Account security" sub="Email, sign out and delete account" onClick={() => setSub('account')} />
           </div>
 
-          <h3 className="ws__h">Privacy &amp; security</h3>
+          <h3 className="ws__h">{t('Privacy & security')}</h3>
           <div className="ws__card">
             <Item icon={ShieldCheck} title="Privacy settings" sub="Last seen, online status, message requests" onClick={() => setSub('privacy')} />
             <Item icon={Ban} title="Blocked contacts" sub="Manage blocked users" onClick={() => setSub('blocked')} />
           </div>
 
-          <h3 className="ws__h">Communication</h3>
+          <h3 className="ws__h">{t('Communication')}</h3>
           <div className="ws__card">
             <Item icon={Bell} title="Notifications" sub="Messages and incoming call alerts" onClick={() => setSub('notifications')} />
             <Item icon={Phone} title="Calling preferences" sub="Voice and video call settings" onClick={() => setSub('calling')} />
           </div>
 
-          <h3 className="ws__h">App preferences</h3>
+          <h3 className="ws__h">{t('App preferences')}</h3>
           <div className="ws__card">
-            <Item icon={Palette} title="Appearance" sub="Light, dark and system theme" soon />
-            <Item icon={Globe} title="Language" sub="App language" soon />
-            <Item icon={Database} title="Storage &amp; data" sub="Storage usage and data saver" soon />
+            <Item icon={Palette} title="Appearance" sub="Light, dark and system theme" onClick={() => setSub('appearance')} />
+            <Item icon={Globe} title="Language" sub="English, বাংলা, हिन्दी" onClick={() => setSub('language')} />
+            <Item icon={Database} title="Storage & data" sub="Storage usage and cache" onClick={() => setSub('storage')} />
           </div>
 
-          <h3 className="ws__h">Support</h3>
+          <h3 className="ws__h">{t('Support')}</h3>
           <div className="ws__card">
             <Item icon={CircleHelp} title="Help &amp; support" sub="FAQs and contact support" soon />
             <Item icon={Info} title="About iCell" sub="Privacy policy and legal information" onClick={() => setSub('policy')} />
@@ -170,11 +175,11 @@ export function Settings({
 
       {sub === 'account' ? (
         <>
-          <p className="muted">Manage your iCell account security.</p>
+          <p className="muted">{t('Manage your iCell account security.')}</p>
           <div className="pi">
-            <div className="pi__row"><span>Change password</span><button type="button" className="btn btn--small" onClick={() => setSub('password')}>Manage</button></div>
-            <div className="pi__row"><span>Active sessions</span><button type="button" className="btn btn--small" onClick={() => setSub('sessions')}>Manage</button></div>
-            <div className="pi__row pi__row--soon"><span>Two-step verification</span><em className="ws__state">Coming soon</em></div>
+            <div className="pi__row"><span>{t('Change password')}</span><button type="button" className="btn btn--small" onClick={() => setSub('password')}>{t('Manage')}</button></div>
+            <div className="pi__row"><span>{t('Active sessions')}</span><button type="button" className="btn btn--small" onClick={() => setSub('sessions')}>{t('Manage')}</button></div>
+            <div className="pi__row pi__row--soon"><span>{t('Two-step verification')}</span><em className="ws__state">{t('Coming soon')}</em></div>
           </div>
           <div className="settings" style={{ marginTop: 20 }}>
             <button type="button" className="btn" onClick={() => void disablePushForThisPhone().finally(() => void supabase.auth.signOut())}>Sign out</button>
@@ -188,22 +193,44 @@ export function Settings({
       {sub === 'delete' ? <DeleteAccount onDone={() => void disablePushForThisPhone().finally(() => void supabase.auth.signOut({ scope: 'local' }))} /> : null}
       {sub === 'notifications' ? (
         <>
-          <p className="muted">Manage your iCell notifications.</p>
+          <p className="muted">{t('Manage your iCell notifications.')}</p>
           <div className="pi">
-            <div className="pi__row pi__row--soon"><span>Message notifications</span><em className="ws__state">Coming soon</em></div>
-            <div className="pi__row"><span>Incoming call alerts</span><button type="button" className="btn btn--small" onClick={() => setSub('callalerts')}>Manage</button></div>
-            <div className="pi__row pi__row--soon"><span>Missed call alerts</span><em className="ws__state">Coming soon</em></div>
+            <div className="pi__row pi__row--soon"><span>{t('Message notifications')}</span><em className="ws__state">{t('Coming soon')}</em></div>
+            <div className="pi__row"><span>{t('Incoming call alerts')}</span><button type="button" className="btn btn--small" onClick={() => setSub('callalerts')}>{t('Manage')}</button></div>
+            <div className="pi__row pi__row--soon"><span>{t('Missed call alerts')}</span><em className="ws__state">{t('Coming soon')}</em></div>
           </div>
         </>
       ) : null}
+      {sub === 'appearance' ? (
+        <div className="card">
+          {(['system', 'light', 'dark'] as ThemeChoice[]).map((c) => (
+            <label key={c} className="pv__opt">
+              <input type="radio" name="theme" checked={theme === c} onChange={() => { setTheme(c); setThemeState(c) }} />
+              <span>{t(c === 'system' ? 'System (follow my phone)' : c === 'light' ? 'Light' : 'Dark')}</span>
+            </label>
+          ))}
+        </div>
+      ) : null}
+      {sub === 'language' ? (
+        <div className="card">
+          {LANGS.map((l) => (
+            <label key={l.code} className="pv__opt">
+              <input type="radio" name="lang" checked={lang === l.code} onChange={() => setLang(l.code)} />
+              <span>{l.label}</span>
+            </label>
+          ))}
+          <p className="card__small">{t('Settings pages are translated. Other screens are still in English.')}</p>
+        </div>
+      ) : null}
+      {sub === 'storage' ? <StorageData /> : null}
       {sub === 'callalerts' ? <CallAlerts /> : null}
       {sub === 'calling' ? (
         <>
-          <p className="muted">Manage your iCell calls.</p>
+          <p className="muted">{t('Manage your iCell calls.')}</p>
           <div className="pi">
-            <div className="pi__row pi__row--soon"><span>Voice call settings</span><em className="ws__state">Coming soon</em></div>
-            <div className="pi__row pi__row--soon"><span>Video call settings</span><em className="ws__state">Coming soon</em></div>
-            <div className="pi__row"><span>Call permissions</span><button type="button" className="btn btn--small" onClick={() => setSub('callperms')}>Manage</button></div>
+            <div className="pi__row pi__row--soon"><span>{t('Voice call settings')}</span><em className="ws__state">{t('Coming soon')}</em></div>
+            <div className="pi__row pi__row--soon"><span>{t('Video call settings')}</span><em className="ws__state">{t('Coming soon')}</em></div>
+            <div className="pi__row"><span>{t('Call permissions')}</span><button type="button" className="btn btn--small" onClick={() => setSub('callperms')}>{t('Manage')}</button></div>
           </div>
         </>
       ) : null}
@@ -215,13 +242,13 @@ export function Settings({
       ) : null}
       {sub === 'personal' ? (
         <>
-          <p className="muted">Manage your iCell account details.</p>
+          <p className="muted">{t('Manage your iCell account details.')}</p>
           <div className="pi">
-            <div className="pi__row"><span>Full name</span><button type="button" className="btn btn--small" onClick={() => { setName(displayName ?? ''); setSub('name') }}>Manage</button></div>
-            <div className="pi__row"><span>Username</span><button type="button" className="btn btn--small" onClick={() => setSub('username')}>Manage</button></div>
-            <div className="pi__row"><span>Email address</span><button type="button" className="btn btn--small" onClick={() => setSub('email')}>Manage</button></div>
-            <div className="pi__row pi__row--soon"><span>Phone number</span><em className="ws__state">Coming soon</em></div>
-            <div className="pi__row"><span>iCell ID</span><button type="button" className="btn btn--small" onClick={() => setSub('icellid')}>Manage</button></div>
+            <div className="pi__row"><span>{t('Full name')}</span><button type="button" className="btn btn--small" onClick={() => { setName(displayName ?? ''); setSub('name') }}>{t('Manage')}</button></div>
+            <div className="pi__row"><span>{t('Username')}</span><button type="button" className="btn btn--small" onClick={() => setSub('username')}>{t('Manage')}</button></div>
+            <div className="pi__row"><span>{t('Email address')}</span><button type="button" className="btn btn--small" onClick={() => setSub('email')}>{t('Manage')}</button></div>
+            <div className="pi__row pi__row--soon"><span>{t('Phone number')}</span><em className="ws__state">{t('Coming soon')}</em></div>
+            <div className="pi__row"><span>iCell ID</span><button type="button" className="btn btn--small" onClick={() => setSub('icellid')}>{t('Manage')}</button></div>
           </div>
         </>
       ) : null}
@@ -249,19 +276,19 @@ export function Settings({
       ) : null}
       {sub === 'blocked' ? (
         <>
-          <p className="muted">Manage people you blocked.</p>
-          <div className="pi"><div className="pi__row"><span>Blocked users</span><button type="button" className="btn btn--small" onClick={() => setSub('blockedlist')}>Manage</button></div></div>
+          <p className="muted">{t('Manage people you blocked.')}</p>
+          <div className="pi"><div className="pi__row"><span>{t('Blocked users')}</span><button type="button" className="btn btn--small" onClick={() => setSub('blockedlist')}>{t('Manage')}</button></div></div>
         </>
       ) : null}
       {sub === 'blockedlist' ? <BlockedContacts /> : null}
       {sub === 'privacy' ? (
         <>
-          <p className="muted">Manage your iCell privacy.</p>
+          <p className="muted">{t('Manage your iCell privacy.')}</p>
           <div className="pi">
-            <div className="pi__row"><span>Last seen &amp; online status</span><button type="button" className="btn btn--small" onClick={() => setSub('privlast')}>Manage</button></div>
-            <div className="pi__row pi__row--soon"><span>Profile visibility</span><em className="ws__state">Coming soon</em></div>
-            <div className="pi__row"><span>Message requests</span><button type="button" className="btn btn--small" onClick={() => setSub('privreq')}>Manage</button></div>
-            <div className="pi__row pi__row--soon"><span>Call privacy</span><em className="ws__state">Coming soon</em></div>
+            <div className="pi__row"><span>{t('Last seen & online status')}</span><button type="button" className="btn btn--small" onClick={() => setSub('privlast')}>{t('Manage')}</button></div>
+            <div className="pi__row pi__row--soon"><span>{t('Profile visibility')}</span><em className="ws__state">{t('Coming soon')}</em></div>
+            <div className="pi__row"><span>{t('Message requests')}</span><button type="button" className="btn btn--small" onClick={() => setSub('privreq')}>{t('Manage')}</button></div>
+            <div className="pi__row pi__row--soon"><span>{t('Call privacy')}</span><em className="ws__state">{t('Coming soon')}</em></div>
           </div>
         </>
       ) : null}
@@ -286,8 +313,8 @@ function Item({ icon: I, title, sub, onClick, soon }: { icon: LucideIcon; title:
   return (
     <button type="button" className="ws__item" disabled={soon} onClick={onClick}>
       <span className="ws__ic"><I size={20} aria-hidden /></span>
-      <span className="ws__txt"><strong>{title}</strong><small>{sub}</small></span>
-      {soon ? <em className="ws__state">Coming soon</em> : <ChevronRight size={18} aria-hidden />}
+      <span className="ws__txt"><strong>{tr(title)}</strong><small>{tr(sub)}</small></span>
+      {soon ? <em className="ws__state">{tr('Coming soon')}</em> : <ChevronRight size={18} aria-hidden />}
     </button>
   )
 }
