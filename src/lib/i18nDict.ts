@@ -37,6 +37,8 @@ export const DICT: Record<string, { bn: string; hi: string }> = {
   'Manage your iCell calls.': { bn: "আপনার iCell কল সেটিং দেখুন।", hi: "अपनी iCell कॉल सेटिंग देखें।" },
   'Manage your iCell notifications.': { bn: "আপনার iCell নোটিফিকেশন দেখুন।", hi: "अपनी iCell सूचनाएँ देखें।" },
   'Manage your iCell privacy.': { bn: "আপনার iCell গোপনীয়তা দেখুন।", hi: "अपनी iCell गोपनीयता देखें।" },
+  'Show an alert on this phone when you get a new message and iCell is closed.': { bn: "iCell বন্ধ থাকলে নতুন মেসেজ এলে এই ফোনে অ্যালার্ট দেখান।", hi: "iCell बंद होने पर नया मैसेज आने पर इस फ़ोन पर अलर्ट दिखाएँ।" },
+  'Show an alert when someone called you and you did not answer.': { bn: "কেউ কল করে আপনি না ধরলে অ্যালার্ট দেখান।", hi: "किसी के कॉल करने पर आपने नहीं उठाया तो अलर्ट दिखाएँ।" },
   'Message notifications': { bn: "মেসেজ নোটিফিকেশন", hi: "मैसेज सूचनाएँ" },
   'Message requests': { bn: "মেসেজ রিকোয়েস্ট", hi: "मैसेज अनुरोध" },
   'Messages and incoming call alerts': { bn: "মেসেজ ও ইনকামিং কল অ্যালার্ট", hi: "मैसेज और आने वाली कॉल अलर्ट" },

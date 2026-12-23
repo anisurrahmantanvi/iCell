@@ -19,6 +19,7 @@ import { SupportInbox } from './SupportInbox'
 import { contactSupport, isSupportAgent } from '@/services/helpdesk'
 import type { Person } from '@/services/contacts'
 import { CallAlerts } from './CallAlerts'
+import { NotifyPrefsCard } from './NotifyPrefs'
 import { PrivacySettingsPage } from './PrivacySettings'
 import { IconnectoLinkCard } from './IconnectoLink'
 
@@ -219,10 +220,9 @@ export function Settings({
         <>
           <p className="muted">{t('Manage your iCell notifications.')}</p>
           <div className="pi">
-            <div className="pi__row pi__row--soon"><span>{t('Message notifications')}</span><em className="ws__state">{t('Coming soon')}</em></div>
             <div className="pi__row"><span>{t('Incoming call alerts')}</span><button type="button" className="btn btn--small" onClick={() => setSub('callalerts')}>{t('Manage')}</button></div>
-            <div className="pi__row pi__row--soon"><span>{t('Missed call alerts')}</span><em className="ws__state">{t('Coming soon')}</em></div>
           </div>
+          <NotifyPrefsCard userId={session.user.id} />
         </>
       ) : null}
       {sub === 'help' ? (

@@ -34,6 +34,17 @@ public class CallMessagingService extends FirebaseMessagingService {
     String type = data.get("type");
     String callId = data.get("callId");
     if (type == null || callId == null) return;
+    if ("message".equals(type)) {
+      // When iCell is open the chat updates by itself.
+      if (!MainActivity.foreground) showSimple(this, "icell_messages_v1", "Messages", NotificationManager.IMPORTANCE_HIGH,
+          callId.hashCode() + 11, data.get("callerName"), data.get("preview"), data.get("senderId"));
+      return;
+    }
+    if ("missed_call".equals(type)) {
+      if (!MainActivity.foreground) showSimple(this, "icell_missed_v1", "Missed calls", NotificationManager.IMPORTANCE_DEFAULT,
+          callId.hashCode() + 7, "Missed call", "From " + ((data.get("callerName") == null || data.get("callerName").isEmpty()) ? "someone" : data.get("callerName")), data.get("senderId"));
+      return;
+    }
     if ("call_cancel".equals(type)) {
       cancel(this, callId);
       return;
@@ -51,6 +62,31 @@ public class CallMessagingService extends FirebaseMessagingService {
   static void cancel(Context ctx, String callId) {
     NotificationManager nm = ctx.getSystemService(NotificationManager.class);
     if (nm != null) nm.cancel(idFor(callId));
+  }
+
+  /** A plain tap-to-open notification (new message, missed call). */
+  private static void showSimple(Context ctx, String channelId, String channelName, int importance, int id, String title, String text, String group) {
+    NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+    if (nm == null) return;
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      NotificationChannel ch = new NotificationChannel(channelId, channelName, importance);
+      ch.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
+      nm.createNotificationChannel(ch);
+    }
+    Intent i = new Intent(ctx, MainActivity.class);
+    i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+    PendingIntent pi = PendingIntent.getActivity(ctx, id, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, channelId)
+        .setSmallIcon(android.R.drawable.stat_notify_chat)
+        .setContentTitle(title == null || title.isEmpty() ? "iCell" : title)
+        .setContentText(text == null ? "" : text)
+        .setStyle(new NotificationCompat.BigTextStyle().bigText(text == null ? "" : text))
+        .setPriority(importance == NotificationManager.IMPORTANCE_HIGH ? NotificationCompat.PRIORITY_HIGH : NotificationCompat.PRIORITY_DEFAULT)
+        .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+        .setAutoCancel(true)
+        .setContentIntent(pi);
+    if (group != null) b.setGroup(group);
+    nm.notify(id, b.build());
   }
 
   private static PendingIntent openApp(Context ctx, String callId, String action, int requestCode) {
