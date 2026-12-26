@@ -60,6 +60,12 @@ async function accessToken(sa: { client_email: string; private_key: string }): P
   return cached.token
 }
 
+// A failed database read must be loud: silently treating it as "nothing found" hides a broken key or table.
+function ok<T>(r: { data: T; error: { message: string } | null }, label: string): T {
+  if (r.error) throw new Error(`${label}: ${r.error.message}`)
+  return r.data
+}
+
 const nameOf = (p: { display_name: string | null; username: string } | null | undefined) => p?.display_name || p?.username || 'Someone'
 
 const preview = (body: string): string => {
@@ -70,26 +76,26 @@ const preview = (body: string): string => {
 
 // Who wants which alert: a missing user_settings row means "everything on".
 async function wants(userId: string, col: 'notify_messages' | 'notify_missed'): Promise<boolean> {
-  const { data } = await admin.from('user_settings').select(col).eq('user_id', userId).maybeSingle()
+  const data = ok(await admin.from('user_settings').select(col).eq('user_id', userId).maybeSingle(), 'user_settings')
   return (data as Record<string, boolean> | null)?.[col] !== false
 }
 
 async function build(kind: string, id: string): Promise<Push[]> {
   if (kind === 'message') {
-    const { data: m } = await admin.from('messages').select('id, sender_id, recipient_id, body').eq('id', id).maybeSingle()
+    const m = ok(await admin.from('messages').select('id, sender_id, recipient_id, body').eq('id', id).maybeSingle(), 'messages')
     if (!m || m.sender_id === m.recipient_id) return []
-    const { data: blocked } = await admin.from('blocks').select('blocker_id')
-      .or(`and(blocker_id.eq.${m.recipient_id},blocked_id.eq.${m.sender_id}),and(blocker_id.eq.${m.sender_id},blocked_id.eq.${m.recipient_id})`).limit(1)
+    const blocked = ok(await admin.from('blocks').select('blocker_id')
+      .or(`and(blocker_id.eq.${m.recipient_id},blocked_id.eq.${m.sender_id}),and(blocker_id.eq.${m.sender_id},blocked_id.eq.${m.recipient_id})`).limit(1), 'blocks')
     if (blocked && blocked.length) return []
     if (!(await wants(m.recipient_id as string, 'notify_messages'))) return []
-    const { data: sender } = await admin.from('profiles').select('display_name, username').eq('id', m.sender_id).maybeSingle()
+    const sender = ok(await admin.from('profiles').select('display_name, username').eq('id', m.sender_id).maybeSingle(), 'profiles')
     return [{ recipients: [m.recipient_id as string], data: { type: 'message', callId: m.id as string, callerName: nameOf(sender), preview: preview(String(m.body ?? '')), senderId: m.sender_id as string } }]
   }
   if (kind !== 'call' && kind !== 'call_cancel') return []
-  const { data: c } = await admin.from('calls').select('id, caller_id, callee_id, status').eq('id', id).maybeSingle()
+  const c = ok(await admin.from('calls').select('id, caller_id, callee_id, status').eq('id', id).maybeSingle(), 'calls')
   if (!c) return []
   if (kind === 'call' && c.status !== 'ringing') return []
-  const { data: caller } = await admin.from('profiles').select('display_name, username').eq('id', c.caller_id).maybeSingle()
+  const caller = ok(await admin.from('profiles').select('display_name, username').eq('id', c.caller_id).maybeSingle(), 'profiles')
   const out: Push[] = [{ recipients: [c.callee_id as string], data: { type: kind, callId: c.id as string, callerName: nameOf(caller) } }]
   // The caller gave up while it was ringing: that is also a missed call for the callee.
   if (kind === 'call_cancel' && (await wants(c.callee_id as string, 'notify_missed'))) {
@@ -125,7 +131,7 @@ async function handle(req: Request): Promise<Response> {
   let sent = 0
   let devices = 0
   for (const push of pushes) {
-    const { data: rows } = await admin.from('push_tokens').select('token').in('user_id', push.recipients)
+    const rows = ok(await admin.from('push_tokens').select('token').in('user_id', push.recipients), 'push_tokens')
     const tokens = (rows ?? []).map((r) => r.token as string)
     devices += tokens.length
     for (const token of tokens) {
